@@ -3,7 +3,7 @@ import Link from "next/link";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { ProjectSummary } from "@/lib/mock-data/types";
+import type { Project } from "@/types/platform";
 import { cn, formatRelativeTime } from "@/lib/utils";
 
 const statusTone = {
@@ -21,7 +21,7 @@ const statusLabel = {
 } as const;
 
 export interface ProjectCardProps {
-  project?: ProjectSummary;
+  project?: Project;
   loading?: boolean;
   href?: string;
   className?: string;
@@ -55,29 +55,38 @@ export function ProjectCard({
         <div className="min-w-0">
           <CardTitle className="truncate text-base">{project.name}</CardTitle>
           <p className="mt-1 truncate font-mono text-xs text-muted">
-            {project.repository}
+            {project.repository_url ?? `${project.repository_provider} · local`}
           </p>
         </div>
         <StatusBadge
-          label={statusLabel[project.status]}
-          tone={statusTone[project.status]}
+          label={statusLabel[project.health]}
+          tone={statusTone[project.health]}
         />
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap gap-2 text-xs">
           <span className="rounded-md border border-border bg-surface px-2 py-1 text-muted">
-            {project.language}
+            {project.primary_language ?? "Unknown"}
           </span>
           <span className="rounded-md border border-border bg-surface px-2 py-1 text-muted">
-            Quality {project.qualityScore.toFixed(1)}
+            Quality{" "}
+            {project.quality_score != null
+              ? project.quality_score.toFixed(1)
+              : "—"}
           </span>
           <span className="rounded-md border border-border bg-surface px-2 py-1 text-muted">
-            Security {project.securityScore}%
+            Security{" "}
+            {project.security_score != null ? `${project.security_score}%` : "—"}
           </span>
         </div>
         <div className="flex items-center justify-between text-xs text-muted">
-          <span>Last review {formatRelativeTime(project.lastReviewAt)}</span>
-          <span>{project.openIssues} open issues</span>
+          <span>
+            Last review{" "}
+            {project.last_review_at
+              ? formatRelativeTime(project.last_review_at)
+              : "never"}
+          </span>
+          <span>{project.open_issues} open issues</span>
         </div>
       </CardContent>
     </>

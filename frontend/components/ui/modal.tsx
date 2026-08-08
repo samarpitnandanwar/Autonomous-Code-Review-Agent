@@ -48,24 +48,22 @@ export function Modal({
           ) : null}
         </DialogHeader>
         {children}
-        {(onConfirm || cancelLabel) && (
+        {onConfirm ? (
           <DialogFooter>
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {cancelLabel}
             </Button>
-            {onConfirm ? (
-              <Button
-                variant={danger ? "danger" : "default"}
-                onClick={() => {
-                  onConfirm();
-                  onOpenChange(false);
-                }}
-              >
-                {confirmLabel}
-              </Button>
-            ) : null}
+            <Button
+              variant={danger ? "danger" : "default"}
+              onClick={() => {
+                onConfirm();
+                onOpenChange(false);
+              }}
+            >
+              {confirmLabel}
+            </Button>
           </DialogFooter>
-        )}
+        ) : null}
       </DialogContent>
     </Dialog>
   );

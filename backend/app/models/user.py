@@ -13,6 +13,7 @@ from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
     from app.models.auth_session import AuthSession
+    from app.models.project import Project
 
 
 class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -30,6 +31,11 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     sessions: Mapped[list[AuthSession]] = relationship(
         "AuthSession",
         back_populates="user",
+        cascade="all, delete-orphan",
+    )
+    projects: Mapped[list[Project]] = relationship(
+        "Project",
+        back_populates="owner",
         cascade="all, delete-orphan",
     )
 

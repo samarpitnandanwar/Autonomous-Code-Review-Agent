@@ -2,7 +2,7 @@
 
 Autonomous AI code review platform for security, quality, performance, and architecture analysis.
 
-**Phase 3 — Authentication** is implemented. Dashboard data remains mock until Phase 4.
+**Phase 4 — Real Dashboard + Backend Data** is implemented. Authenticated users see live project/review metrics from PostgreSQL.
 
 Open http://localhost:3000/login after starting services.
 
@@ -30,6 +30,12 @@ Browser → Frontend (:3000)
 ```
 
 All service URLs are configured via environment variables (see `.env.example`).
+
+Production target (not deployed yet):
+
+- Next.js → Vercel (`NEXT_PUBLIC_API_URL`)
+- FastAPI / AI / worker / Redis → Railway
+- PostgreSQL → Neon
 
 ## Prerequisites
 
@@ -80,7 +86,17 @@ export DATABASE_URL=postgresql+psycopg2://codeguardian:codeguardian@localhost:54
 export REDIS_URL=redis://localhost:6379/0
 export AI_SERVICE_URL=http://localhost:8001
 export CORS_ORIGINS=http://localhost:3000
+export FRONTEND_URL=http://localhost:3000
+export JWT_SECRET=dev-secret
+alembic upgrade head
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Optional Phase 4 seed data:
+
+```bash
+python ../scripts/seed_dev.py
+# developer@codeguardian.ai / SecurePass1
 ```
 
 ### 3. AI service
@@ -90,7 +106,7 @@ cd ai-service
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-export OPENAI_API_KEY=  # optional in Phase 1
+export OPENAI_API_KEY=  # optional until later phases
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8001
 ```
 
@@ -113,8 +129,8 @@ cd backend && source .venv/bin/activate && pytest -q
 # AI service
 cd ai-service && source .venv/bin/activate && pytest -q
 
-# Frontend lint / typecheck
-cd frontend && npm run lint && npx tsc --noEmit
+# Frontend
+cd frontend && npm test && npm run lint && npm run typecheck && npm run build
 ```
 
 ## Health checks
@@ -135,6 +151,8 @@ Key placeholders:
 - `DATABASE_URL`
 - `REDIS_URL`
 - `JWT_SECRET`
+- `FRONTEND_URL` / `CORS_ORIGINS`
+- `NEXT_PUBLIC_API_URL`
 - `OPENAI_API_KEY`
 - `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`
 
@@ -144,10 +162,11 @@ Key placeholders:
 |-------|--------|-------|
 | 1 Foundation | Complete | Monorepo, services, Docker, health checks |
 | 2 Design system | Complete | Theme, layout, reusable UI, dashboard preview |
-| 3 Authentication | **Current** | JWT auth, protected routes, sessions |
-| 4–12 | Planned | Live dashboard data → enterprise features |
+| 3 Authentication | Complete | JWT auth, protected routes, sessions |
+| 4 Dashboard data | **Current** | Projects/reviews API + live dashboard |
+| 5–12 | Planned | Integrations → AI review → enterprise |
 
-Stop after Phase 3 until explicitly instructed to proceed.
+Stop after Phase 4 until explicitly instructed to proceed.
 
 ## License
 

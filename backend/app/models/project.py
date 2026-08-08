@@ -1,0 +1,56 @@
+"""Project ORM model."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+from sqlalchemy import DateTime, ForeignKey, String, Text
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.session import Base
+from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin
+from app.models.enums import ProjectLifecycleStatus, RepositoryProvider
+
+if TYPE_CHECKING:
+    from app.models.review import Review
+    from app.models.user import User
+
+
+class Project(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    __tablename__ = "projects"
+
+    name: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    repository_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    repository_provider: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=RepositoryProvider.GITHUB.value,
+        index=True,
+    )
+    default_branch: Mapped[str] = mapped_column(String(200), nullable=False, default="main")
+    primary_language: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    owner_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    status: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=ProjectLifecycleStatus.ACTIVE.value,
+        index=True,
+    )
+    last_review_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    owner: Mapped[User] = relationship("User", back_populates="projects")
+    reviews: Mapped[list[Review]] = relationship(
+        "Review",
+        back_populates="project",
+        cascade="all, delete-orphan",
+        order_by="desc(Review.created_at)",
+    )
