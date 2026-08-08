@@ -1,10 +1,16 @@
-import { Card, CardContent } from "@/components/ui/card";
+"use client";
+
 import { FindingSeverityBadge } from "@/components/reviews/finding-severity-badge";
-import type { FindingSummary } from "@/lib/mock-data/types";
 import { cn } from "@/lib/utils";
+import type { ReviewFinding } from "@/types/platform";
+
+function sourceLabel(source?: string | null): string {
+  if (source === "AI_AGENT") return "AI Agent";
+  return "Static Analyzer";
+}
 
 export interface FindingCardProps {
-  finding: FindingSummary;
+  finding: ReviewFinding;
   selected?: boolean;
   onSelect?: (id: string) => void;
   className?: string;
@@ -16,6 +22,7 @@ export function FindingCard({
   onSelect,
   className,
 }: FindingCardProps) {
+  const line = finding.line_number;
   return (
     <button
       type="button"
@@ -23,24 +30,28 @@ export function FindingCard({
       className={cn("w-full text-left", className)}
       aria-pressed={selected}
     >
-      <Card
+      <div
         className={cn(
-          "transition-colors hover:border-primary/40",
+          "space-y-2 rounded-md border border-border px-3 py-3 transition-colors hover:border-primary/40",
           selected && "border-primary/60 bg-primary/5",
         )}
       >
-        <CardContent className="space-y-3 p-4">
-          <div className="flex items-start justify-between gap-3">
-            <FindingSeverityBadge severity={finding.severity} />
-            <span className="text-xs text-muted">{finding.category}</span>
-          </div>
-          <h3 className="text-sm font-medium text-text">{finding.title}</h3>
-          <p className="text-xs text-muted">{finding.description}</p>
-          <p className="font-mono text-xs text-muted">
-            {finding.file}:{finding.line}
-          </p>
-        </CardContent>
-      </Card>
+        <div className="flex items-start justify-between gap-2">
+          <FindingSeverityBadge severity={finding.severity} />
+          <span className="text-[11px] text-muted">{finding.category}</span>
+        </div>
+        <h3 className="text-sm font-medium text-text">{finding.title}</h3>
+        <p className="truncate font-mono text-[11px] text-muted">
+          {finding.file_path}
+          {line != null ? `:${line}` : ""}
+        </p>
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
+          <span>{sourceLabel(finding.source)}</span>
+          {finding.confidence != null ? (
+            <span>· {(finding.confidence * 100).toFixed(0)}% conf.</span>
+          ) : null}
+        </div>
+      </div>
     </button>
   );
 }

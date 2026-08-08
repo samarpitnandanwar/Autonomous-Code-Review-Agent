@@ -1,50 +1,67 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-
-import { FindingList } from "@/components/reviews/finding-list";
-import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  ArrowLeft,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  PanelLeft,
+  RefreshCw,
+} from "lucide-react";
+
+import { CodeViewer } from "@/components/code/code-viewer";
+import { FindingDetailsPanel } from "@/components/reviews/finding-details-panel";
+import {
+  FindingFilters,
+  type FindingFiltersState,
+} from "@/components/reviews/finding-filters";
+import { FindingList } from "@/components/reviews/finding-list";
+import { FindingSummaryBar } from "@/components/reviews/finding-summary-bar";
+import { QualityScorePanel } from "@/components/reviews/quality-score-panel";
+import { ReviewStatusBadge } from "@/components/reviews/review-status";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { StatusBadge } from "@/components/ui/status-badge";
 import { toast } from "@/components/ui/toast";
 import { typography } from "@/lib/constants/design-tokens";
-import { formatRelativeTime } from "@/lib/utils";
 import { ApiError } from "@/lib/api/config";
+import { filterFindings, IN_FLIGHT_REVIEW_STATUSES } from "@/lib/review-ui";
+import { formatRelativeTime } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { reviewService } from "@/services/reviews";
-import type { FindingSummary } from "@/lib/mock-data/types";
-import type { ReviewDetail, ReviewStatus } from "@/types/platform";
+import type { FindingSeverity, ReviewDetail, ReviewFinding } from "@/types/platform";
 
-const reviewStatusTone: Record<ReviewStatus, "muted" | "warning" | "success" | "danger"> = {
-  queued: "muted",
-  preparing: "warning",
-  scanning: "warning",
-  analyzing: "warning",
-  aggregating: "warning",
-  completed: "success",
-  partial: "warning",
-  failed: "danger",
-  cancelled: "muted",
+const DEFAULT_FILTERS: FindingFiltersState = {
+  severity: null,
+  category: null,
+  source: null,
+  file: null,
+  query: "",
 };
 
-const IN_FLIGHT: ReviewStatus[] = [
-  "queued",
-  "preparing",
-  "scanning",
-  "analyzing",
-  "aggregating",
-];
+function formatDuration(startedAt: string | null, completedAt: string | null): string {
+  if (!startedAt) return "—";
+  const start = Date.parse(startedAt);
+  const end = completedAt ? Date.parse(completedAt) : Date.now();
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return "—";
+  const seconds = Math.round((end - start) / 1000);
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rem = seconds % 60;
+  return `${minutes}m ${rem}s`;
+}
+
+function formatAbsolute(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString();
+}
 
 export function ReviewDetailView() {
   const params = useParams<{ reviewId: string }>();
@@ -53,23 +70,36 @@ export function ReviewDetailView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [filters, setFilters] = useState<FindingFiltersState>(DEFAULT_FILTERS);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [fileContent, setFileContent] = useState<string>("");
+  const [fileLanguage, setFileLanguage] = useState<string | null>(null);
+  const [fileLoading, setFileLoading] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [findingsOpen, setFindingsOpen] = useState(true);
+  const fileCache = useRef<Map<string, { content: string; language: string | null }>>(
+    new Map(),
+  );
 
-  async function load(options?: { quiet?: boolean }) {
-    if (!options?.quiet) {
-      setLoading(true);
-      setError(null);
-    }
-    try {
-      const data = await reviewService.get(params.reviewId);
-      setReview(data);
-    } catch (err) {
+  const load = useCallback(
+    async (options?: { quiet?: boolean }) => {
       if (!options?.quiet) {
-        setError(err instanceof ApiError ? err.message : "Unable to load review.");
+        setLoading(true);
+        setError(null);
       }
-    } finally {
-      if (!options?.quiet) setLoading(false);
-    }
-  }
+      try {
+        const data = await reviewService.get(params.reviewId);
+        setReview(data);
+      } catch (err) {
+        if (!options?.quiet) {
+          setError(err instanceof ApiError ? err.message : "Unable to load review.");
+        }
+      } finally {
+        if (!options?.quiet) setLoading(false);
+      }
+    },
+    [params.reviewId],
+  );
 
   useEffect(() => {
     if (!(isInitialized && isAuthenticated && params.reviewId)) return;
@@ -80,17 +110,106 @@ export function ReviewDetailView() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isInitialized, isAuthenticated, params.reviewId]);
+  }, [isInitialized, isAuthenticated, params.reviewId, load]);
 
   useEffect(() => {
-    if (!review || !IN_FLIGHT.includes(review.status)) return;
+    if (!review || !IN_FLIGHT_REVIEW_STATUSES.includes(review.status)) return;
     const handle = window.setInterval(() => {
       void load({ quiet: true });
-    }, 2000);
+    }, 2500);
     return () => window.clearInterval(handle);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [review?.status, review?.id]);
+  }, [review?.status, review?.id, load]);
+
+  const filteredFindings = useMemo(() => {
+    if (!review) return [] as ReviewFinding[];
+    return filterFindings(review.findings, filters);
+  }, [review, filters]);
+
+  useEffect(() => {
+    if (!filteredFindings.length) {
+      setSelectedId(null);
+      return;
+    }
+    if (!selectedId || !filteredFindings.some((item) => item.id === selectedId)) {
+      setSelectedId(filteredFindings[0].id);
+    }
+  }, [filteredFindings, selectedId]);
+
+  const selectedFinding =
+    filteredFindings.find((item) => item.id === selectedId) ?? null;
+
+  const selectedIndex = selectedFinding
+    ? filteredFindings.findIndex((item) => item.id === selectedFinding.id)
+    : -1;
+
+  useEffect(() => {
+    if (!review || !selectedFinding) {
+      setFileContent("");
+      setFileLanguage(null);
+      setFileError(null);
+      return;
+    }
+    const path = selectedFinding.file_path;
+    const cached = fileCache.current.get(`${review.id}:${path}`);
+    if (cached) {
+      setFileContent(cached.content);
+      setFileLanguage(cached.language);
+      setFileError(null);
+      return;
+    }
+    let cancelled = false;
+    setFileLoading(true);
+    setFileError(null);
+    void reviewService
+      .getFile(review.id, path)
+      .then((payload) => {
+        if (cancelled) return;
+        fileCache.current.set(`${review.id}:${path}`, {
+          content: payload.content,
+          language: payload.language,
+        });
+        setFileContent(payload.content);
+        setFileLanguage(payload.language);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setFileContent(selectedFinding.original_code ?? "");
+        setFileLanguage(null);
+        setFileError(
+          err instanceof ApiError
+            ? err.message
+            : "Source file is unavailable for this finding.",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setFileLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [review, selectedFinding?.id, selectedFinding?.file_path]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+      if (event.key === "j" || event.key === "ArrowDown") {
+        if (selectedIndex >= 0 && selectedIndex < filteredFindings.length - 1) {
+          event.preventDefault();
+          setSelectedId(filteredFindings[selectedIndex + 1].id);
+        }
+      }
+      if (event.key === "k" || event.key === "ArrowUp") {
+        if (selectedIndex > 0) {
+          event.preventDefault();
+          setSelectedId(filteredFindings[selectedIndex - 1].id);
+        }
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [filteredFindings, selectedIndex]);
 
   async function cancelReview() {
     setCancelling(true);
@@ -105,12 +224,22 @@ export function ReviewDetailView() {
     }
   }
 
+  const categories = useMemo(() => {
+    if (!review) return [];
+    return Array.from(new Set(review.findings.map((item) => item.category))).sort();
+  }, [review]);
+
+  const files = useMemo(() => {
+    if (!review) return [];
+    return Array.from(new Set(review.findings.map((item) => item.file_path))).sort();
+  }, [review]);
+
   if (loading) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-96 w-full" />
       </div>
     );
   }
@@ -125,19 +254,18 @@ export function ReviewDetailView() {
     );
   }
 
-  const findings: FindingSummary[] = review.findings.map((finding) => ({
-    id: finding.id,
-    title: finding.title,
-    file: finding.file_path,
-    line: finding.line_number ?? 0,
-    severity: finding.severity,
-    category: finding.category,
-    description: finding.description,
-  }));
+  const inFlight = IN_FLIGHT_REVIEW_STATUSES.includes(review.status);
+  const isFailed = review.status === "failed";
+  const isCancelled = review.status === "cancelled";
+  const isPartial = review.status === "partial";
+  const isTerminalEmpty =
+    !inFlight &&
+    review.findings.length === 0 &&
+    (review.status === "completed" || review.status === "partial");
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+    <div className="space-y-5">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="space-y-3">
           <Button asChild variant="ghost" size="sm" className="-ml-2 w-fit">
             <Link href={`/projects/${review.project_id}`}>
@@ -147,114 +275,272 @@ export function ReviewDetailView() {
           </Button>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className={typography.pageTitle}>{review.project_name}</h1>
-            <StatusBadge
-              label={review.status}
-              tone={reviewStatusTone[review.status]}
+            <ReviewStatusBadge
+              status={review.status}
+              message={review.progress_message}
+              compact
             />
           </div>
           <p className="text-sm text-muted">
-            Branch <span className="font-mono">{review.branch}</span> ·{" "}
-            {formatRelativeTime(review.created_at)}
+            Branch <span className="font-mono text-text">{review.branch}</span>
+            {" · "}
+            Created {formatRelativeTime(review.created_at)}
+            {" · "}
+            Duration {formatDuration(review.started_at, review.completed_at)}
           </p>
-          {review.progress_message ? (
-            <p className="text-sm text-muted">{review.progress_message}</p>
-          ) : null}
-          {review.error_message ? (
-            <p className="text-sm text-danger">{review.error_message}</p>
-          ) : null}
-          {review.ai_analysis_available === false ? (
-            <p className="text-sm text-muted">
-              AI analysis unavailable — static analysis results are shown.
-            </p>
-          ) : null}
         </div>
-        {IN_FLIGHT.includes(review.status) ? (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => void load()}>
+            <RefreshCw className="size-4" />
+            Refresh
+          </Button>
           <Button
             variant="outline"
-            disabled={cancelling}
-            onClick={() => void cancelReview()}
+            size="sm"
+            disabled
+            title="Report download arrives in a later phase"
           >
-            {cancelling ? "Cancelling..." : "Cancel review"}
+            <Download className="size-4" />
+            Download Report
           </Button>
-        ) : null}
+          {inFlight ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={cancelling}
+              onClick={() => void cancelReview()}
+            >
+              {cancelling ? "Cancelling..." : "Cancel Review"}
+            </Button>
+          ) : null}
+          {isCancelled || isFailed ? (
+            <Button asChild size="sm">
+              <Link href={`/projects/${review.project_id}`}>
+                {isFailed ? "Back to Project" : "Start New Review"}
+              </Link>
+            </Button>
+          ) : null}
+        </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <Card>
-          <CardHeader>
-            <CardTitle>Quality</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold">
-            {review.quality_score?.toFixed(1) ?? "—"}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Critical</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold text-danger">
-            {review.critical_count}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>High</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold">{review.high_count}</CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Medium</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold">
-            {review.medium_count}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Low</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold">{review.low_count}</CardContent>
-        </Card>
-      </div>
+      <ReviewStatusBadge status={review.status} message={review.progress_message} />
 
-      {IN_FLIGHT.includes(review.status) ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Review in progress</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted">
-            Status updates automatically while the worker analyzes your source.
-          </CardContent>
-        </Card>
+      {isPartial ? (
+        <div className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
+          Static analysis completed, but AI analysis was unavailable. Static findings
+          are shown below.
+          <div className="mt-2 flex flex-wrap gap-4 text-xs">
+            <span>AI Analysis · Unavailable</span>
+            <span>Static Analysis · Completed</span>
+          </div>
+        </div>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Findings</CardTitle>
-          <p className="text-xs text-muted">
-            Monaco review editing arrives in Phase 7.
+      {review.ai_analysis_available === false && !isPartial ? (
+        <div className="rounded-lg border border-border bg-surface px-4 py-3 text-sm text-muted">
+          AI analysis unavailable — static analysis results are shown.
+        </div>
+      ) : null}
+
+      {isFailed ? (
+        <div className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-4">
+          <p className="text-sm font-medium text-danger">Review could not be completed.</p>
+          <p className="mt-1 text-sm text-muted">
+            {review.error_message || "Something went wrong while analyzing this project."}
           </p>
-        </CardHeader>
-        <CardContent>
-          {findings.length === 0 ? (
-            <EmptyState
-              title={
-                IN_FLIGHT.includes(review.status)
-                  ? "Waiting for findings"
-                  : "No findings"
-              }
-              description={
-                IN_FLIGHT.includes(review.status)
-                  ? "Findings will appear when analysis completes."
-                  : "This review did not surface any issues."
-              }
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/projects/${review.project_id}`}>Retry from project</Link>
+            </Button>
+            <Button asChild size="sm">
+              <Link href={`/projects/${review.project_id}`}>Back to Project</Link>
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {isCancelled ? (
+        <div className="rounded-lg border border-border bg-surface px-4 py-4 text-sm text-muted">
+          Review cancelled. No further analysis will run for this attempt.
+        </div>
+      ) : null}
+
+      {!isFailed && !isCancelled ? (
+        <>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <QualityScorePanel
+              scores={{
+                overall: review.quality_score,
+                security: review.security_score,
+                reliability: review.reliability_score,
+                performance: review.performance_score,
+                architecture: review.architecture_score,
+                maintainability: review.maintainability_score,
+                testing: review.testing_score,
+              }}
             />
-          ) : (
-            <FindingList findings={findings} />
-          )}
-        </CardContent>
-      </Card>
+            <div className="space-y-4 rounded-lg border border-border bg-surface p-4">
+              <p className={typography.label}>Finding counts</p>
+              <FindingSummaryBar
+                counts={{
+                  critical: review.critical_count,
+                  high: review.high_count,
+                  medium: review.medium_count,
+                  low: review.low_count,
+                  info: review.info_count,
+                }}
+                activeSeverity={filters.severity}
+                onSelectSeverity={(severity: FindingSeverity | null) =>
+                  setFilters((current) => ({ ...current, severity }))
+                }
+              />
+              <dl className="grid grid-cols-2 gap-3 text-xs text-muted sm:grid-cols-3">
+                <div>
+                  <dt>Review ID</dt>
+                  <dd className="mt-1 font-mono text-text">{review.id.slice(0, 8)}…</dd>
+                </div>
+                <div>
+                  <dt>Created</dt>
+                  <dd className="mt-1 text-text">{formatAbsolute(review.created_at)}</dd>
+                </div>
+                <div>
+                  <dt>Started</dt>
+                  <dd className="mt-1 text-text">{formatAbsolute(review.started_at)}</dd>
+                </div>
+                <div>
+                  <dt>Completed</dt>
+                  <dd className="mt-1 text-text">{formatAbsolute(review.completed_at)}</dd>
+                </div>
+                <div>
+                  <dt>Duration</dt>
+                  <dd className="mt-1 text-text">
+                    {formatDuration(review.started_at, review.completed_at)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>AI analysis</dt>
+                  <dd className="mt-1 text-text">
+                    {review.ai_analysis_available ? "Available" : "Unavailable"}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+
+          <FindingFilters
+            value={filters}
+            categories={categories}
+            files={files}
+            onChange={setFilters}
+          />
+
+          {isTerminalEmpty ? (
+            <EmptyState
+              title="No actionable findings were detected."
+              description="No issues were reported for this review. Quality scores still reflect analyzer output and do not guarantee perfect code."
+            />
+          ) : null}
+
+          <div className="lg:hidden">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setFindingsOpen((open) => !open)}
+            >
+              <PanelLeft className="size-4" />
+              {findingsOpen ? "Hide findings" : "Show findings"}
+              <ChevronDown className="size-4" />
+            </Button>
+          </div>
+
+          <div className="grid gap-4 xl:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
+            <div
+              className={cnFindingsPanel(findingsOpen)}
+            >
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <p className={typography.label}>
+                  Findings ({filteredFindings.length})
+                </p>
+                {selectedIndex >= 0 ? (
+                  <div className="flex items-center gap-1">
+                    <span className="text-xs text-muted">
+                      {selectedIndex + 1} of {filteredFindings.length}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={selectedIndex <= 0}
+                      onClick={() =>
+                        setSelectedId(filteredFindings[selectedIndex - 1]?.id ?? null)
+                      }
+                      aria-label="Previous finding"
+                    >
+                      <ChevronLeft className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={selectedIndex >= filteredFindings.length - 1}
+                      onClick={() =>
+                        setSelectedId(filteredFindings[selectedIndex + 1]?.id ?? null)
+                      }
+                      aria-label="Next finding"
+                    >
+                      <ChevronRight className="size-4" />
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+              <FindingList
+                findings={filteredFindings}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                className="max-h-[28rem] pr-1"
+                emptyTitle={
+                  inFlight ? "Waiting for findings" : "No matching findings"
+                }
+                emptyDescription={
+                  inFlight
+                    ? "Findings will appear when analysis completes."
+                    : "Try adjusting filters or search."
+                }
+              />
+            </div>
+
+            <div className="space-y-4">
+              {fileLoading ? <Skeleton className="h-[420px] w-full" /> : null}
+              {!fileLoading ? (
+                <CodeViewer
+                  value={fileContent || "// Select a finding to load source."}
+                  language={fileLanguage || selectedFinding?.file_path}
+                  path={selectedFinding?.file_path}
+                  highlightStart={selectedFinding?.line_number}
+                  highlightEnd={selectedFinding?.end_line}
+                  height={420}
+                />
+              ) : null}
+              {fileError ? (
+                <p className="text-xs text-muted">{fileError}</p>
+              ) : null}
+              <FindingDetailsPanel
+                finding={selectedFinding}
+                originalSource={fileContent || null}
+              />
+            </div>
+          </div>
+        </>
+      ) : null}
     </div>
   );
+}
+
+function cnFindingsPanel(open: boolean): string {
+  return [
+    "rounded-lg border border-border bg-surface p-3",
+    open ? "block" : "hidden",
+    "lg:block",
+  ].join(" ");
 }

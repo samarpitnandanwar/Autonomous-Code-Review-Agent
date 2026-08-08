@@ -77,6 +77,16 @@ html.light {
   border-color: var(--border);
 }
 
+.cg-finding-line {
+  background: rgba(59, 130, 246, 0.16);
+}
+
+.cg-finding-margin {
+  background: rgba(59, 130, 246, 0.55);
+  width: 3px !important;
+  margin-left: 3px;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

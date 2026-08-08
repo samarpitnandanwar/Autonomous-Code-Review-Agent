@@ -1,5 +1,10 @@
 import { apiClient } from "@/lib/api/client";
-import type { PaginatedReviews, ReviewDetail } from "@/types/platform";
+import type {
+  PaginatedReviews,
+  ReviewDetail,
+  ReviewFileContent,
+  ReviewFileList,
+} from "@/types/platform";
 
 export const reviewService = {
   listRecent(params?: {
@@ -19,6 +24,24 @@ export const reviewService = {
 
   get(reviewId: string): Promise<ReviewDetail> {
     return apiClient<ReviewDetail>(`/api/v1/reviews/${reviewId}`);
+  },
+
+  getFindings(reviewId: string): Promise<ReviewDetail["findings"]> {
+    return this.get(reviewId).then((review) => review.findings);
+  },
+
+  listFiles(reviewId: string): Promise<ReviewFileList> {
+    return apiClient<ReviewFileList>(`/api/v1/reviews/${reviewId}/files`);
+  },
+
+  getFile(reviewId: string, filePath: string): Promise<ReviewFileContent> {
+    const encoded = filePath
+      .split("/")
+      .map((segment) => encodeURIComponent(segment))
+      .join("/");
+    return apiClient<ReviewFileContent>(
+      `/api/v1/reviews/${reviewId}/files/${encoded}`,
+    );
   },
 
   cancel(reviewId: string): Promise<ReviewDetail> {

@@ -8,7 +8,12 @@ from sqlalchemy.orm import Session
 from app.api.dependencies.auth import get_current_user
 from app.db.session import get_db
 from app.models.user import User
-from app.schemas.project import PaginatedReviewsResponse, ReviewDetailResponse
+from app.schemas.project import (
+    PaginatedReviewsResponse,
+    ReviewDetailResponse,
+    ReviewFileContentResponse,
+    ReviewFileListResponse,
+)
 from app.services.project import ProjectService
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
@@ -39,6 +44,25 @@ def get_review(
     db: Session = Depends(get_db),
 ) -> ReviewDetailResponse:
     return ProjectService(db).get_review(current_user, review_id)
+
+
+@router.get("/{review_id}/files", response_model=ReviewFileListResponse)
+def list_review_files(
+    review_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ReviewFileListResponse:
+    return ProjectService(db).list_review_files(current_user, review_id)
+
+
+@router.get("/{review_id}/files/{file_path:path}", response_model=ReviewFileContentResponse)
+def get_review_file(
+    review_id: UUID,
+    file_path: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ReviewFileContentResponse:
+    return ProjectService(db).get_review_file(current_user, review_id, file_path)
 
 
 @router.post("/{review_id}/cancel", response_model=ReviewDetailResponse)

@@ -51,6 +51,8 @@ class Review(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     selected_categories: Mapped[list[Any] | None] = mapped_column(JSONB, nullable=True)
     language_summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    source_storage_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    source_file_manifest: Mapped[list[Any] | None] = mapped_column(JSONB, nullable=True)
     ai_analysis_available: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True
     )

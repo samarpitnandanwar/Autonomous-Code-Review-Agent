@@ -9,6 +9,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.exceptions import NotFoundError, ValidationAppError
 from app.models.enums import (
     DEFAULT_REVIEW_CATEGORIES,
@@ -45,11 +46,15 @@ from app.schemas.project import (
     QualityTrendPoint,
     ReviewActivityPoint,
     ReviewDetailResponse,
+    ReviewFileContentResponse,
+    ReviewFileListResponse,
+    ReviewFileMeta,
     ReviewFindingResponse,
     ReviewResponse,
     StartReviewRequest,
     ZipUploadMetaResponse,
 )
+from app.services.review_source import ReviewSourceStorage, sanitize_review_relative_path
 from app.services.zip_validation import validate_zip_upload
 from app.storage import build_upload_key, get_storage_backend
 
@@ -175,11 +180,13 @@ def serialize_review(review: Review) -> ReviewResponse:
 
 def serialize_review_detail(review: Review) -> ReviewDetailResponse:
     base = serialize_review(review)
+    manifest = review.source_file_manifest or []
     return ReviewDetailResponse(
         **base.model_dump(),
         findings=[
             ReviewFindingResponse.model_validate(finding) for finding in review.findings
         ],
+        source_file_count=len(manifest) if isinstance(manifest, list) else 0,
     )
 
 
@@ -420,6 +427,76 @@ class ProjectService:
         if review is None:
             raise NotFoundError("Review not found.")
         return serialize_review_detail(review)
+
+    def list_review_files(self, owner: User, review_id: UUID) -> ReviewFileListResponse:
+        review = self.reviews.get_owned(review_id, owner.id)
+        if review is None:
+            raise NotFoundError("Review not found.")
+        manifest = review.source_file_manifest or []
+        files: list[ReviewFileMeta] = []
+        if isinstance(manifest, list):
+            for item in manifest:
+                if not isinstance(item, dict) or not item.get("path"):
+                    continue
+                files.append(
+                    ReviewFileMeta(
+                        path=str(item["path"]),
+                        language=item.get("language"),
+                        size=item.get("size"),
+                        line_count=item.get("line_count"),
+                    )
+                )
+        return ReviewFileListResponse(review_id=review.id, files=files)
+
+    def get_review_file(
+        self,
+        owner: User,
+        review_id: UUID,
+        file_path: str,
+    ) -> ReviewFileContentResponse:
+        review = self.reviews.get_owned(review_id, owner.id)
+        if review is None:
+            raise NotFoundError("Review not found.")
+        relative = sanitize_review_relative_path(file_path)
+        manifest = review.source_file_manifest or []
+        allowed = {
+            str(item.get("path"))
+            for item in manifest
+            if isinstance(item, dict) and item.get("path")
+        }
+        if allowed and relative not in allowed:
+            raise NotFoundError("File not found.")
+        storage = ReviewSourceStorage()
+        try:
+            raw = storage.get_file(str(review.project_id), str(review.id), relative)
+        except NotFoundError:
+            raise NotFoundError("File not found.") from None
+        truncated = False
+        max_bytes = get_settings().max_review_file_size
+        if len(raw) > max_bytes:
+            raw = raw[:max_bytes]
+            truncated = True
+        try:
+            content = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            content = raw.decode("utf-8", errors="replace")
+        language = None
+        if isinstance(manifest, list):
+            for item in manifest:
+                if isinstance(item, dict) and item.get("path") == relative:
+                    language = item.get("language")
+                    break
+        if language is None:
+            from app.review_engine.languages import detect_language
+
+            language = detect_language(relative)
+        return ReviewFileContentResponse(
+            path=relative,
+            language=language,
+            content=content,
+            size=len(raw),
+            truncated=truncated,
+        )
 
     def list_project_findings(
         self,

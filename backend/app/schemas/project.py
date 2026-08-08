@@ -233,6 +233,27 @@ class ReviewResponse(BaseModel):
 
 class ReviewDetailResponse(ReviewResponse):
     findings: list[ReviewFindingResponse] = Field(default_factory=list)
+    source_file_count: int = 0
+
+
+class ReviewFileMeta(BaseModel):
+    path: str
+    language: str | None = None
+    size: int | None = None
+    line_count: int | None = None
+
+
+class ReviewFileListResponse(BaseModel):
+    review_id: UUID
+    files: list[ReviewFileMeta] = Field(default_factory=list)
+
+
+class ReviewFileContentResponse(BaseModel):
+    path: str
+    language: str | None = None
+    content: str
+    size: int
+    truncated: bool = False
 
 
 class PaginatedReviewsResponse(BaseModel):

@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import type { FindingSeverity } from "@/lib/mock-data/types";
+import type { FindingSeverity } from "@/types/platform";
 import { cn } from "@/lib/utils";
 
 const severityConfig: Record<

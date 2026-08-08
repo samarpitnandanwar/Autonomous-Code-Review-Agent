@@ -146,6 +146,27 @@ export interface Review {
 
 export interface ReviewDetail extends Review {
   findings: ReviewFinding[];
+  source_file_count?: number;
+}
+
+export interface ReviewFileMeta {
+  path: string;
+  language: string | null;
+  size: number | null;
+  line_count: number | null;
+}
+
+export interface ReviewFileList {
+  review_id: string;
+  files: ReviewFileMeta[];
+}
+
+export interface ReviewFileContent {
+  path: string;
+  language: string | null;
+  content: string;
+  size: number;
+  truncated: boolean;
 }
 
 export interface PaginatedReviews {

@@ -29,6 +29,7 @@ from app.review_engine.languages import summarize_languages
 from app.review_engine.scoring import calculate_quality_scores, count_by_severity
 from app.review_engine.static_analysis import run_static_analyzers
 from app.review_engine.workspace import Workspace, create_workspace_from_storage_key
+from app.services.review_source import ReviewSourceStorage
 from app.storage import get_storage_backend
 from sqlalchemy import select
 
@@ -132,6 +133,10 @@ def run_review_pipeline(review_id: str) -> None:
                 "No uploaded source archive found for this project. Upload a ZIP first."
             )
 
+        review.source_storage_key = storage_key
+        db.add(review)
+        db.commit()
+
         workspace = create_workspace_from_storage_key(storage_key)
         if _is_cancelled(db, review.id):
             return
@@ -227,6 +232,15 @@ def run_review_pipeline(review_id: str) -> None:
 
         scores = calculate_quality_scores(valid)
         counts = count_by_severity(valid)
+
+        # Persist reviewable source before workspace cleanup so the UI never
+        # depends on temporary worker directories.
+        source_store = ReviewSourceStorage()
+        review.source_file_manifest = source_store.snapshot_discovered_files(
+            project_id=str(project.id),
+            review_id=str(review.id),
+            files=files,
+        )
 
         # Clear previous findings if any (should be empty for new reviews)
         for existing in list(review.findings):

@@ -48,9 +48,6 @@ import { ApiError } from "@/lib/api/config";
 import { useAuth } from "@/hooks/use-auth";
 import { projectService } from "@/services/projects";
 import type {
-  FindingSummary,
-} from "@/lib/mock-data/types";
-import type {
   Project,
   ProjectActivity,
   Review,
@@ -211,16 +208,6 @@ export function ProjectDetailView() {
       />
     );
   }
-
-  const findingSummaries: FindingSummary[] = findings.map((finding) => ({
-    id: finding.id,
-    title: finding.title,
-    file: finding.file_path,
-    line: finding.line_number ?? 0,
-    severity: finding.severity,
-    category: finding.category,
-    description: finding.description,
-  }));
 
   return (
     <div className="space-y-6">
@@ -438,13 +425,13 @@ export function ProjectDetailView() {
               </Button>
             </CardContent>
           </Card>
-          {findingSummaries.length === 0 ? (
+          {findings.length === 0 ? (
             <EmptyState
               title="No findings yet"
               description="Run a review to populate findings for this project."
             />
           ) : (
-            <FindingList findings={findingSummaries} />
+            <FindingList findings={findings} />
           )}
         </TabsContent>
 
