@@ -103,8 +103,8 @@ export function GitHubProjectWizard({
   }
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-hidden">
+      <div className="shrink-0">
         <p className="text-sm text-muted">
           Connected as @{connection.github_username}. Select a repository and
           branch.
@@ -122,7 +122,7 @@ export function GitHubProjectWizard({
       />
 
       {selected ? (
-        <div className="space-y-4 rounded-lg border border-border bg-surface p-4">
+        <div className="shrink-0 space-y-4 rounded-lg border border-border bg-surface p-4">
           <div className="space-y-2">
             <Label htmlFor="gh-project-name" className="normal-case tracking-normal text-sm">
               Project name

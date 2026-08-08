@@ -273,9 +273,10 @@ export function ProjectsView() {
         onOpenChange={setModalOpen}
         title="Create project"
         description="Use GitHub to pick a repository, or create a manual/ZIP project."
+        contentClassName="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden"
       >
-        <Tabs defaultValue="github">
-          <TabsList>
+        <Tabs defaultValue="github" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <TabsList className="shrink-0">
             <TabsTrigger value="github">
               <FolderGit2 className="size-4" />
               GitHub
@@ -286,19 +287,28 @@ export function ProjectsView() {
             </TabsTrigger>
             <TabsTrigger value="manual">Manual / ZIP</TabsTrigger>
           </TabsList>
-          <TabsContent value="github" className="mt-4">
+          <TabsContent
+            value="github"
+            className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden data-[state=inactive]:hidden"
+          >
             <GitHubProjectWizard
               connection={connection}
               onCancel={() => setModalOpen(false)}
             />
           </TabsContent>
-          <TabsContent value="azure" className="mt-4">
+          <TabsContent
+            value="azure"
+            className="mt-4 flex min-h-0 flex-1 flex-col overflow-y-auto data-[state=inactive]:hidden"
+          >
             <AzureDevOpsProjectWizard
               connection={azureConnection}
               onCancel={() => setModalOpen(false)}
             />
           </TabsContent>
-          <TabsContent value="manual" className="mt-4">
+          <TabsContent
+            value="manual"
+            className="mt-4 flex min-h-0 flex-1 flex-col overflow-y-auto data-[state=inactive]:hidden"
+          >
             <ProjectForm
               submitting={submitting}
               submitLabel="Create project"

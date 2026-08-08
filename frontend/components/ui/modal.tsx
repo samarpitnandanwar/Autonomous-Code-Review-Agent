@@ -22,6 +22,8 @@ export interface ModalProps {
   cancelLabel?: string;
   onConfirm?: () => void;
   danger?: boolean;
+  /** Extra classes for DialogContent (layout constraints, width, etc.). */
+  contentClassName?: string;
 }
 
 /**
@@ -37,11 +39,12 @@ export function Modal({
   cancelLabel = "Cancel",
   onConfirm,
   danger = false,
+  contentClassName,
 }: ModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
+      <DialogContent className={contentClassName}>
+        <DialogHeader className="shrink-0">
           <DialogTitle>{title}</DialogTitle>
           {description ? (
             <DialogDescription>{description}</DialogDescription>
@@ -49,7 +52,7 @@ export function Modal({
         </DialogHeader>
         {children}
         {onConfirm ? (
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {cancelLabel}
             </Button>

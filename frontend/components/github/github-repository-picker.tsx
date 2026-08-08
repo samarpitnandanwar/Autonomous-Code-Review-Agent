@@ -66,9 +66,9 @@ export function GitHubRepositoryPicker({
   }, []);
 
   return (
-    <div className="space-y-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <form
-        className="flex gap-2"
+        className="flex shrink-0 gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           setQuery(search.trim());
@@ -112,7 +112,7 @@ export function GitHubRepositoryPicker({
         />
       ) : null}
 
-      <div className="space-y-3">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1">
         {items.map((repo) => (
           <GitHubRepositoryCard
             key={repo.id}
@@ -121,20 +121,20 @@ export function GitHubRepositoryPicker({
             onSelect={onSelect}
           />
         ))}
-      </div>
 
-      {hasMore ? (
-        <div className="flex justify-center">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={loading}
-            onClick={() => void load(page + 1, query, true)}
-          >
-            {loading ? "Loading…" : "Load more"}
-          </Button>
-        </div>
-      ) : null}
+        {hasMore ? (
+          <div className="flex justify-center pb-1">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading}
+              onClick={() => void load(page + 1, query, true)}
+            >
+              {loading ? "Loading…" : "Load more"}
+            </Button>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
