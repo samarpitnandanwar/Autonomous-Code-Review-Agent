@@ -3,18 +3,24 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from sqlalchemy import DateTime, ForeignKey, String, Text
-from sqlalchemy.dialects.postgresql import UUID as PGUUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
 from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin
-from app.models.enums import ProjectLifecycleStatus, RepositoryProvider
+from app.models.enums import (
+    DEFAULT_REVIEW_CATEGORIES,
+    FindingSeverity,
+    ProjectLifecycleStatus,
+    RepositoryProvider,
+)
 
 if TYPE_CHECKING:
+    from app.models.project_activity import ProjectActivity
     from app.models.review import Review
     from app.models.user import User
 
@@ -28,7 +34,7 @@ class Project(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     repository_provider: Mapped[str] = mapped_column(
         String(50),
         nullable=False,
-        default=RepositoryProvider.GITHUB.value,
+        default=RepositoryProvider.NONE.value,
         index=True,
     )
     default_branch: Mapped[str] = mapped_column(String(200), nullable=False, default="main")
@@ -45,7 +51,18 @@ class Project(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         default=ProjectLifecycleStatus.ACTIVE.value,
         index=True,
     )
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_review_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    default_severity: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default=FindingSeverity.INFO.value,
+    )
+    enabled_categories: Mapped[list[Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=lambda: list(DEFAULT_REVIEW_CATEGORIES),
+    )
 
     owner: Mapped[User] = relationship("User", back_populates="projects")
     reviews: Mapped[list[Review]] = relationship(
@@ -53,4 +70,10 @@ class Project(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         back_populates="project",
         cascade="all, delete-orphan",
         order_by="desc(Review.created_at)",
+    )
+    activities: Mapped[list[ProjectActivity]] = relationship(
+        "ProjectActivity",
+        back_populates="project",
+        cascade="all, delete-orphan",
+        order_by="desc(ProjectActivity.created_at)",
     )

@@ -8,16 +8,16 @@ import { cn, formatRelativeTime } from "@/lib/utils";
 
 const statusTone = {
   healthy: "success",
-  at_risk: "warning",
+  warning: "warning",
   critical: "danger",
-  inactive: "muted",
+  no_data: "muted",
 } as const;
 
 const statusLabel = {
   healthy: "Healthy",
-  at_risk: "At risk",
+  warning: "Warning",
   critical: "Critical",
-  inactive: "Inactive",
+  no_data: "No data",
 } as const;
 
 export interface ProjectCardProps {
@@ -58,10 +58,15 @@ export function ProjectCard({
             {project.repository_url ?? `${project.repository_provider} · local`}
           </p>
         </div>
-        <StatusBadge
-          label={statusLabel[project.health]}
-          tone={statusTone[project.health]}
-        />
+        <div className="flex flex-col items-end gap-1">
+          <StatusBadge
+            label={statusLabel[project.health]}
+            tone={statusTone[project.health]}
+          />
+          {project.status === "archived" ? (
+            <StatusBadge label="Archived" tone="muted" />
+          ) : null}
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap gap-2 text-xs">

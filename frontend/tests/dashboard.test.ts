@@ -65,7 +65,13 @@ test("project card fields come from API project model", () => {
     quality_score: 9.2,
     security_score: 90,
     open_issues: 2,
+    security_issues: 1,
+    total_reviews: 3,
     last_review_at: null,
+    archived_at: null,
+    default_severity: "INFO",
+    enabled_categories: ["Security", "Bug"],
+    provider_status: "Coming soon — connect later",
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   };
@@ -73,6 +79,14 @@ test("project card fields come from API project model", () => {
   assert.equal(project.health, "healthy");
   assert.equal(project.open_issues, 2);
   assert.equal(project.primary_language, "Python");
+  assert.equal(project.status, "active");
+});
+
+test("project lifecycle helpers", () => {
+  const statuses = ["active", "archived"] as const;
+  const health = ["healthy", "warning", "critical", "no_data"] as const;
+  assert.ok(statuses.includes("archived"));
+  assert.ok(health.includes("no_data"));
 });
 
 test("review list row exposes severity counts", () => {

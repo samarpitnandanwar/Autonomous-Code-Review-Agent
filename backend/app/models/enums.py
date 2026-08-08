@@ -4,6 +4,7 @@ from enum import Enum
 
 
 class RepositoryProvider(str, Enum):
+    NONE = "none"
     GITHUB = "github"
     AZURE_DEVOPS = "azure_devops"
     UPLOAD = "upload"
@@ -16,9 +17,9 @@ class ProjectLifecycleStatus(str, Enum):
 
 class ProjectHealthStatus(str, Enum):
     HEALTHY = "healthy"
-    AT_RISK = "at_risk"
+    WARNING = "warning"
     CRITICAL = "critical"
-    INACTIVE = "inactive"
+    NO_DATA = "no_data"
 
 
 class ReviewStatus(str, Enum):
@@ -44,3 +45,26 @@ class FindingCategory(str, Enum):
     ARCHITECTURE = "Architecture"
     QUALITY = "Quality"
     DOCUMENTATION = "Documentation"
+    TESTING = "Testing"
+
+
+class ProjectActivityAction(str, Enum):
+    CREATE = "CREATE"
+    UPDATE = "UPDATE"
+    ARCHIVE = "ARCHIVE"
+    RESTORE = "RESTORE"
+    DELETE = "DELETE"
+    REVIEW_STARTED = "REVIEW_STARTED"
+    REVIEW_COMPLETED = "REVIEW_COMPLETED"
+    REVIEW_FAILED = "REVIEW_FAILED"
+
+
+DEFAULT_REVIEW_CATEGORIES: list[str] = [
+    FindingCategory.BUG.value,
+    FindingCategory.SECURITY.value,
+    FindingCategory.PERFORMANCE.value,
+    FindingCategory.ARCHITECTURE.value,
+    FindingCategory.QUALITY.value,
+    FindingCategory.DOCUMENTATION.value,
+    FindingCategory.TESTING.value,
+]

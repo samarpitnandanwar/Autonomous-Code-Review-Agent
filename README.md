@@ -163,10 +163,11 @@ Key placeholders:
 | 1 Foundation | Complete | Monorepo, services, Docker, health checks |
 | 2 Design system | Complete | Theme, layout, reusable UI, dashboard preview |
 | 3 Authentication | Complete | JWT auth, protected routes, sessions |
-| 4 Dashboard data | **Current** | Projects/reviews API + live dashboard |
-| 5–12 | Planned | Integrations → AI review → enterprise |
+| 4 Dashboard data | Complete | Projects/reviews API + live dashboard |
+| 5 Project management | **Current** | Lifecycle, settings, activity, abstractions |
+| 6–12 | Planned | AI review → enterprise |
 
-Stop after Phase 4 until explicitly instructed to proceed.
+Stop after Phase 5 until explicitly instructed to proceed.
 
 ## License
 

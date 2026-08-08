@@ -30,6 +30,7 @@ os.environ.setdefault("JWT_SECRET", "dev-secret")
 from app.core.security import hash_password  # noqa: E402
 from app.db.session import SessionLocal  # noqa: E402
 from app.models.enums import (  # noqa: E402
+    DEFAULT_REVIEW_CATEGORIES,
     FindingCategory,
     FindingSeverity,
     ProjectLifecycleStatus,
@@ -116,6 +117,8 @@ def seed() -> None:
                 owner_id=user.id,
                 status=ProjectLifecycleStatus.ACTIVE.value,
                 last_review_at=now - timedelta(hours=2 * (index + 1)),
+                default_severity=FindingSeverity.INFO.value,
+                enabled_categories=list(DEFAULT_REVIEW_CATEGORIES),
             )
             db.add(project)
             db.flush()

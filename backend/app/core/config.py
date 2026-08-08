@@ -45,6 +45,10 @@ class Settings(BaseSettings):
 
     auth_rate_limit: str = "10/minute"
 
+    # Isolated local upload root (object storage later). Never expose this path to clients.
+    upload_storage_path: str = "/tmp/codeguardian-uploads"
+    max_zip_upload_mb: int = 50
+
     @property
     def cors_origin_list(self) -> list[str]:
         origins = [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

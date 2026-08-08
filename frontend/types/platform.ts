@@ -1,10 +1,14 @@
-export type RepositoryProvider = "github" | "azure_devops" | "upload";
+export type RepositoryProvider =
+  | "none"
+  | "github"
+  | "azure_devops"
+  | "upload";
 export type ProjectLifecycleStatus = "active" | "archived";
 export type ProjectHealthStatus =
   | "healthy"
-  | "at_risk"
+  | "warning"
   | "critical"
-  | "inactive";
+  | "no_data";
 export type ReviewStatus =
   | "queued"
   | "running"
@@ -12,6 +16,25 @@ export type ReviewStatus =
   | "failed"
   | "cancelled";
 export type FindingSeverity = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "INFO";
+export type ProjectActivityAction =
+  | "CREATE"
+  | "UPDATE"
+  | "ARCHIVE"
+  | "RESTORE"
+  | "DELETE"
+  | "REVIEW_STARTED"
+  | "REVIEW_COMPLETED"
+  | "REVIEW_FAILED";
+
+export const REVIEW_CATEGORIES = [
+  "Bug",
+  "Security",
+  "Performance",
+  "Architecture",
+  "Quality",
+  "Documentation",
+  "Testing",
+] as const;
 
 export interface Project {
   id: string;
@@ -26,7 +49,13 @@ export interface Project {
   quality_score: number | null;
   security_score: number | null;
   open_issues: number;
+  security_issues: number;
+  total_reviews: number;
   last_review_at: string | null;
+  archived_at: string | null;
+  default_severity: FindingSeverity;
+  enabled_categories: string[];
+  provider_status: string;
   created_at: string;
   updated_at: string;
 }
@@ -36,6 +65,7 @@ export interface PaginatedProjects {
   total: number;
   page: number;
   page_size: number;
+  total_pages: number;
 }
 
 export interface ProjectCreateInput {
@@ -45,10 +75,24 @@ export interface ProjectCreateInput {
   repository_provider: RepositoryProvider;
   default_branch: string;
   primary_language?: string;
+  default_severity?: FindingSeverity;
+  enabled_categories?: string[];
+}
+
+export interface ProjectUpdateInput {
+  name?: string;
+  description?: string | null;
+  repository_url?: string | null;
+  repository_provider?: RepositoryProvider;
+  default_branch?: string;
+  primary_language?: string | null;
+  default_severity?: FindingSeverity;
+  enabled_categories?: string[];
 }
 
 export interface ReviewFinding {
   id: string;
+  review_id?: string;
   file_path: string;
   line_number: number | null;
   end_line: number | null;
@@ -86,6 +130,38 @@ export interface PaginatedReviews {
   total: number;
   page: number;
   page_size: number;
+  total_pages: number;
+}
+
+export interface PaginatedFindings {
+  items: ReviewFinding[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface ProjectActivity {
+  id: string;
+  project_id: string;
+  actor_id: string | null;
+  action: ProjectActivityAction;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface PaginatedActivity {
+  items: ProjectActivity[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface StartReviewInput {
+  branch?: string;
+  categories?: string[];
+  with_sample_findings?: boolean;
 }
 
 export interface QualityTrendPoint {

@@ -113,7 +113,7 @@ def test_create_and_list_projects(client: TestClient, db: Session) -> None:
     assert create.status_code == 201
     project = create.json()
     assert project["name"] == "Demo API"
-    assert project["health"] == "inactive"
+    assert project["health"] == "no_data"
 
     listed = client.get("/api/v1/projects", headers=headers)
     assert listed.status_code == 200

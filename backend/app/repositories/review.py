@@ -172,6 +172,48 @@ class ReviewRepository:
         )
         return [(str(row[0]), int(row[1])) for row in self.db.execute(stmt).all()]
 
+    def list_findings_for_project(
+        self,
+        owner_id: UUID,
+        project_id: UUID,
+        *,
+        severity: str | None = None,
+        category: str | None = None,
+        file_path: str | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> tuple[list[ReviewFinding], int]:
+        filters = [
+            Project.owner_id == owner_id,
+            Review.project_id == project_id,
+        ]
+        if severity:
+            filters.append(ReviewFinding.severity == severity)
+        if category:
+            filters.append(ReviewFinding.category == category)
+        if file_path:
+            filters.append(ReviewFinding.file_path.ilike(f"%{file_path.strip()}%"))
+
+        count_stmt = (
+            select(func.count())
+            .select_from(ReviewFinding)
+            .join(Review, Review.id == ReviewFinding.review_id)
+            .join(Project, Project.id == Review.project_id)
+            .where(*filters)
+        )
+        total = self.db.scalar(count_stmt) or 0
+
+        stmt = (
+            select(ReviewFinding)
+            .join(Review, Review.id == ReviewFinding.review_id)
+            .join(Project, Project.id == Review.project_id)
+            .where(*filters)
+            .order_by(ReviewFinding.created_at.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        return list(self.db.scalars(stmt).all()), total
+
     def list_activity(self, owner_id: UUID, *, limit: int = 8) -> list[Review]:
         stmt = (
             select(Review)

@@ -1,15 +1,19 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FolderGit2, Plus, Search } from "lucide-react";
 
+import {
+  ProjectForm,
+  formValuesToCreateInput,
+  type ProjectFormValues,
+} from "@/components/projects/project-form";
 import { ProjectCard } from "@/components/projects/project-card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
 import {
   Select,
@@ -18,41 +22,57 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { typography } from "@/lib/constants/design-tokens";
 import { ApiError } from "@/lib/api/config";
 import { useAuth } from "@/hooks/use-auth";
 import { projectService } from "@/services/projects";
-import type { Project, RepositoryProvider } from "@/types/platform";
+import type { Project } from "@/types/platform";
 
 export function ProjectsView() {
   const router = useRouter();
   const { isAuthenticated, isInitialized } = useAuth();
   const [projects, setProjects] = useState<Project[]>([]);
   const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("active");
+  const [provider, setProvider] = useState("all");
+  const [language, setLanguage] = useState("");
+  const [sortBy, setSortBy] = useState("updated_at");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [repositoryUrl, setRepositoryUrl] = useState("");
-  const [provider, setProvider] = useState<RepositoryProvider>("github");
-  const [branch, setBranch] = useState("main");
-  const [language, setLanguage] = useState("");
-
-  async function load(nextSearch = search) {
+  async function load(overrides?: {
+    search?: string;
+    status?: string;
+    provider?: string;
+    language?: string;
+    sort_by?: string;
+    page?: number;
+  }) {
     setLoading(true);
     setError(null);
     try {
+      const nextPage = overrides?.page ?? page;
       const result = await projectService.list({
-        search: nextSearch || undefined,
-        page: 1,
-        page_size: 50,
+        search: (overrides?.search ?? search) || undefined,
+        status: overrides?.status ?? status,
+        provider:
+          (overrides?.provider ?? provider) === "all"
+            ? undefined
+            : (overrides?.provider ?? provider),
+        language: (overrides?.language ?? language) || undefined,
+        sort_by: overrides?.sort_by ?? sortBy,
+        sort_dir: "desc",
+        page: nextPage,
+        page_size: 12,
       });
       setProjects(result.items);
+      setTotalPages(result.total_pages);
+      setPage(result.page);
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -68,34 +88,20 @@ export function ProjectsView() {
     if (!(isInitialized && isAuthenticated)) return;
     let cancelled = false;
     void Promise.resolve().then(() => {
-      if (!cancelled) void load();
+      if (!cancelled) void load({ page: 1 });
     });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isInitialized, isAuthenticated]);
+  }, [isInitialized, isAuthenticated, status, provider, sortBy]);
 
-  async function onCreate(event: FormEvent) {
-    event.preventDefault();
+  async function onCreate(values: ProjectFormValues) {
     setSubmitting(true);
     try {
-      const project = await projectService.create({
-        name,
-        description: description || undefined,
-        repository_url: repositoryUrl || undefined,
-        repository_provider: provider,
-        default_branch: branch || "main",
-        primary_language: language || undefined,
-      });
+      const project = await projectService.create(formValuesToCreateInput(values));
       toast.success("Project created");
       setModalOpen(false);
-      setName("");
-      setDescription("");
-      setRepositoryUrl("");
-      setLanguage("");
-      setProvider("github");
-      setBranch("main");
       router.push(`/projects/${project.id}`);
     } catch (err) {
       toast.error(
@@ -112,7 +118,7 @@ export function ProjectsView() {
         <div>
           <h1 className={typography.pageTitle}>Projects</h1>
           <p className="mt-1 text-sm text-muted">
-            Connected repositories and uploaded workspaces.
+            Manage workspaces, repository settings, and review readiness.
           </p>
         </div>
         <Button onClick={() => setModalOpen(true)}>
@@ -121,26 +127,67 @@ export function ProjectsView() {
         </Button>
       </div>
 
-      <form
-        className="flex max-w-md gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void load(search);
-        }}
-      >
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-          <Input
-            className="pl-9"
-            placeholder="Search projects…"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </div>
-        <Button type="submit" variant="outline">
-          Search
-        </Button>
-      </form>
+      <div className="grid gap-3 lg:grid-cols-[1fr_auto_auto_auto_auto]">
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void load({ search, page: 1 });
+          }}
+        >
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+            <Input
+              className="pl-9"
+              placeholder="Search name or repository URL…"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+          <Button type="submit" variant="outline">
+            Search
+          </Button>
+        </form>
+        <Select value={status} onValueChange={setStatus}>
+          <SelectTrigger className="w-[140px]">
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="active">Active</SelectItem>
+            <SelectItem value="archived">Archived</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={provider} onValueChange={setProvider}>
+          <SelectTrigger className="w-[160px]">
+            <SelectValue placeholder="Provider" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All providers</SelectItem>
+            <SelectItem value="none">None</SelectItem>
+            <SelectItem value="github">GitHub</SelectItem>
+            <SelectItem value="azure_devops">Azure DevOps</SelectItem>
+            <SelectItem value="upload">Upload</SelectItem>
+          </SelectContent>
+        </Select>
+        <Input
+          className="w-[140px]"
+          placeholder="Language"
+          value={language}
+          onChange={(event) => setLanguage(event.target.value)}
+          onBlur={() => void load({ language, page: 1 })}
+        />
+        <Select value={sortBy} onValueChange={setSortBy}>
+          <SelectTrigger className="w-[160px]">
+            <SelectValue placeholder="Sort" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="updated_at">Updated</SelectItem>
+            <SelectItem value="created_at">Created</SelectItem>
+            <SelectItem value="name">Name</SelectItem>
+            <SelectItem value="last_review_at">Last review</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
 
       {error ? (
         <ErrorState message={error} onRetry={() => void load()} />
@@ -159,110 +206,54 @@ export function ProjectsView() {
           onAction={() => setModalOpen(true)}
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {projects.map((project) => (
-            <ProjectCard
-              key={project.id}
-              project={project}
-              href={`/projects/${project.id}`}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {projects.map((project) => (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                href={`/projects/${project.id}`}
+              />
+            ))}
+          </div>
+          {totalPages > 1 ? (
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => void load({ page: page - 1 })}
+              >
+                Previous
+              </Button>
+              <span className="text-xs text-muted">
+                Page {page} of {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => void load({ page: page + 1 })}
+              >
+                Next
+              </Button>
+            </div>
+          ) : null}
+        </>
       )}
 
       <Modal
         open={modalOpen}
         onOpenChange={setModalOpen}
         title="Create project"
-        description="Providers can be connected in later phases. You can still create the project record now."
+        description="Providers can be connected later. A repository connection is not required to create a project."
       >
-        <form className="space-y-4" onSubmit={onCreate}>
-          <div className="space-y-2">
-            <Label htmlFor="name" className="normal-case tracking-normal text-sm">
-              Project name
-            </Label>
-            <Input
-              id="name"
-              required
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="description" className="normal-case tracking-normal text-sm">
-              Description
-            </Label>
-            <Textarea
-              id="description"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label className="normal-case tracking-normal text-sm">Provider</Label>
-            <Select
-              value={provider}
-              onValueChange={(value) => setProvider(value as RepositoryProvider)}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select provider" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="github">GitHub (coming soon)</SelectItem>
-                <SelectItem value="azure_devops">
-                  Azure DevOps (coming soon)
-                </SelectItem>
-                <SelectItem value="upload">ZIP Upload (coming soon)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="repo" className="normal-case tracking-normal text-sm">
-              Repository URL
-            </Label>
-            <Input
-              id="repo"
-              placeholder="github.com/org/repo"
-              value={repositoryUrl}
-              onChange={(event) => setRepositoryUrl(event.target.value)}
-            />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="branch" className="normal-case tracking-normal text-sm">
-                Default branch
-              </Label>
-              <Input
-                id="branch"
-                value={branch}
-                onChange={(event) => setBranch(event.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="language" className="normal-case tracking-normal text-sm">
-                Primary language
-              </Label>
-              <Input
-                id="language"
-                placeholder="TypeScript"
-                value={language}
-                onChange={(event) => setLanguage(event.target.value)}
-              />
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={submitting}>
-              {submitting ? "Creating..." : "Create project"}
-            </Button>
-          </div>
-        </form>
+        <ProjectForm
+          submitting={submitting}
+          submitLabel="Create project"
+          onCancel={() => setModalOpen(false)}
+          onSubmit={onCreate}
+        />
       </Modal>
     </div>
   );

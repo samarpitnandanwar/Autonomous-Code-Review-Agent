@@ -3,27 +3,55 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.enums import (
+    DEFAULT_REVIEW_CATEGORIES,
     FindingSeverity,
+    ProjectActivityAction,
     ProjectHealthStatus,
     ProjectLifecycleStatus,
     RepositoryProvider,
     ReviewStatus,
 )
 
+ALLOWED_SORT_FIELDS = {"created_at", "updated_at", "name", "last_review_at"}
+
+
+def _validate_https_repository_url(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    lowered = cleaned.lower()
+    if " " in cleaned:
+        raise ValueError("Repository URL cannot contain spaces.")
+    if lowered.startswith(("javascript:", "data:", "file:", "ftp:")):
+        raise ValueError("Unsupported repository URL scheme.")
+    if "://" in cleaned:
+        if not lowered.startswith("https://"):
+            raise ValueError("Repository URL must use HTTPS.")
+        return cleaned
+    # Allow shorthand github.com/org/repo — never fetched in Phase 5.
+    if not any(cleaned.startswith(prefix) for prefix in ("github.com/", "dev.azure.com/", "gitlab.com/")):
+        if "." not in cleaned.split("/")[0]:
+            raise ValueError("Repository URL looks invalid.")
+    return cleaned
+
 
 class ProjectCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     repository_url: str | None = Field(default=None, max_length=500)
-    repository_provider: RepositoryProvider = RepositoryProvider.GITHUB
+    repository_provider: RepositoryProvider = RepositoryProvider.NONE
     default_branch: str = Field(default="main", min_length=1, max_length=200)
     primary_language: str | None = Field(default=None, max_length=100)
+    default_severity: FindingSeverity = FindingSeverity.INFO
+    enabled_categories: list[str] = Field(default_factory=lambda: list(DEFAULT_REVIEW_CATEGORIES))
 
     @field_validator("name", "default_branch")
     @classmethod
@@ -36,18 +64,76 @@ class ProjectCreateRequest(BaseModel):
     @field_validator("repository_url")
     @classmethod
     def validate_repository_url(cls, value: str | None) -> str | None:
+        return _validate_https_repository_url(value)
+
+    @field_validator("enabled_categories")
+    @classmethod
+    def validate_categories(cls, value: list[str]) -> list[str]:
+        allowed = set(DEFAULT_REVIEW_CATEGORIES)
+        cleaned = [item.strip() for item in value if item and item.strip()]
+        unknown = [item for item in cleaned if item not in allowed]
+        if unknown:
+            raise ValueError(f"Unknown review categories: {', '.join(unknown)}")
+        return cleaned or list(DEFAULT_REVIEW_CATEGORIES)
+
+
+class ProjectUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=5000)
+    repository_url: str | None = Field(default=None, max_length=500)
+    repository_provider: RepositoryProvider | None = None
+    default_branch: str | None = Field(default=None, min_length=1, max_length=200)
+    primary_language: str | None = Field(default=None, max_length=100)
+    default_severity: FindingSeverity | None = None
+    enabled_categories: list[str] | None = None
+
+    @field_validator("name", "default_branch")
+    @classmethod
+    def strip_optional(cls, value: str | None) -> str | None:
         if value is None:
             return None
         cleaned = value.strip()
         if not cleaned:
+            raise ValueError("This field is required.")
+        return cleaned
+
+    @field_validator("repository_url")
+    @classmethod
+    def validate_repository_url(cls, value: str | None) -> str | None:
+        return _validate_https_repository_url(value)
+
+    @field_validator("enabled_categories")
+    @classmethod
+    def validate_categories(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
             return None
-        if "://" in cleaned:
-            # Validate absolute URLs when a scheme is present.
-            HttpUrl(cleaned)
-            return cleaned
-        # Allow shorthand like github.com/org/repo for future provider wiring.
-        if " " in cleaned:
-            raise ValueError("Repository URL cannot contain spaces.")
+        allowed = set(DEFAULT_REVIEW_CATEGORIES)
+        cleaned = [item.strip() for item in value if item and item.strip()]
+        unknown = [item for item in cleaned if item not in allowed]
+        if unknown:
+            raise ValueError(f"Unknown review categories: {', '.join(unknown)}")
+        return cleaned
+
+
+class ProjectDeleteRequest(BaseModel):
+    confirmation_name: str = Field(min_length=1, max_length=200)
+
+
+class StartReviewRequest(BaseModel):
+    branch: str | None = Field(default=None, max_length=200)
+    categories: list[str] | None = None
+    with_sample_findings: bool = True
+
+    @field_validator("categories")
+    @classmethod
+    def validate_categories(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        allowed = set(DEFAULT_REVIEW_CATEGORIES)
+        cleaned = [item.strip() for item in value if item and item.strip()]
+        unknown = [item for item in cleaned if item not in allowed]
+        if unknown:
+            raise ValueError(f"Unknown review categories: {', '.join(unknown)}")
         return cleaned
 
 
@@ -66,7 +152,13 @@ class ProjectResponse(BaseModel):
     quality_score: float | None
     security_score: int | None
     open_issues: int
+    security_issues: int
+    total_reviews: int
     last_review_at: datetime | None
+    archived_at: datetime | None
+    default_severity: FindingSeverity
+    enabled_categories: list[str]
+    provider_status: str
     created_at: datetime
     updated_at: datetime
 
@@ -76,12 +168,14 @@ class PaginatedProjectsResponse(BaseModel):
     total: int
     page: int
     page_size: int
+    total_pages: int
 
 
 class ReviewFindingResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
+    review_id: UUID
     file_path: str
     line_number: int | None
     end_line: int | None
@@ -121,13 +215,40 @@ class PaginatedReviewsResponse(BaseModel):
     total: int
     page: int
     page_size: int
+    total_pages: int
+
+
+class PaginatedFindingsResponse(BaseModel):
+    items: list[ReviewFindingResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
 
 
 class CreateDevReviewRequest(BaseModel):
-    """Development helper — creates a sample completed review without AI."""
+    """Backward-compatible alias for StartReviewRequest."""
 
     branch: str | None = Field(default=None, max_length=200)
     with_sample_findings: bool = True
+    categories: list[str] | None = None
+
+
+class ProjectActivityResponse(BaseModel):
+    id: UUID
+    project_id: UUID
+    actor_id: UUID | None
+    action: ProjectActivityAction
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime
+
+
+class PaginatedActivityResponse(BaseModel):
+    items: list[ProjectActivityResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
 
 
 class QualityTrendPoint(BaseModel):
@@ -165,3 +286,11 @@ class DashboardSummaryResponse(BaseModel):
     review_activity: list[ReviewActivityPoint]
     recent_reviews: list[ReviewResponse]
     activity: list[ActivityItem]
+
+
+class ZipUploadMetaResponse(BaseModel):
+    storage_key: str
+    entry_count: int
+    uncompressed_size: int
+    filenames: list[str]
+    message: str
