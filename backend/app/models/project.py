@@ -43,6 +43,11 @@ class Project(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     github_repo: Mapped[str | None] = mapped_column(String(200), nullable=True)
     github_repo_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     last_analyzed_commit: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    azure_organization: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    azure_project: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    azure_project_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    azure_repository_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    azure_repository_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     owner_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),

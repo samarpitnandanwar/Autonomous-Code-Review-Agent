@@ -82,12 +82,46 @@ class Settings(BaseSettings):
     # Fernet key for encrypting OAuth tokens at rest (url-safe base64 32-byte key)
     token_encryption_key: str = ""
 
+    # Phase 11 Azure DevOps (Microsoft Entra ID OAuth + Azure DevOps REST API)
+    azure_devops_client_id: str = ""
+    azure_devops_client_secret: str = ""
+    azure_devops_tenant_id: str = "common"
+    azure_devops_redirect_uri: str = (
+        "http://localhost:8000/api/v1/azure-devops/callback"
+    )
+    # Azure DevOps resource GUID + delegated user_impersonation; offline_access for refresh.
+    azure_devops_scopes: str = (
+        "499b84ac-1321-427f-aa17-267ca6975798/user_impersonation offline_access"
+    )
+    azure_devops_authorize_url_template: str = (
+        "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize"
+    )
+    azure_devops_token_url_template: str = (
+        "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token"
+    )
+    azure_devops_api_base_url: str = "https://dev.azure.com"
+    azure_devops_vssps_base_url: str = "https://app.vssps.visualstudio.com"
+    azure_devops_api_timeout_seconds: int = 30
+    max_azure_devops_source_mb: int = 50
+    # Generic ceiling used when provider-specific max is unset (keeps one limit system).
+    max_provider_source_mb: int = 50
+
     @property
     def cors_origin_list(self) -> list[str]:
         origins = [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
         if self.frontend_url and self.frontend_url not in origins:
             origins.append(self.frontend_url)
         return origins
+
+    def azure_authorize_url(self) -> str:
+        return self.azure_devops_authorize_url_template.format(
+            tenant=self.azure_devops_tenant_id or "common"
+        )
+
+    def azure_token_url(self) -> str:
+        return self.azure_devops_token_url_template.format(
+            tenant=self.azure_devops_tenant_id or "common"
+        )
 
 
 @lru_cache

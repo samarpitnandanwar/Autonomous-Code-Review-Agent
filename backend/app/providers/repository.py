@@ -74,13 +74,22 @@ class GitHubRepositoryProvider(BaseRepositoryProvider):
 
 
 class AzureDevOpsRepositoryProvider(BaseRepositoryProvider):
+    """Azure DevOps provider — Entra ID OAuth + REST source download (Phase 11)."""
+
     provider = RepositoryProvider.AZURE_DEVOPS
 
     def validate_ref(self, ref: RepositoryRef) -> None:
+        if not ref.url:
+            return None
+        cleaned = ref.url.strip().lower()
+        if "dev.azure.com/" not in cleaned and "visualstudio.com/" not in cleaned:
+            raise ValidationAppError(
+                "Azure DevOps repository URL must use dev.azure.com or visualstudio.com."
+            )
         return None
 
     def connection_status(self) -> str:
-        return "Coming soon — connect later"
+        return "Connect Azure DevOps to select a repository"
 
 
 class UploadRepositoryProvider(BaseRepositoryProvider):

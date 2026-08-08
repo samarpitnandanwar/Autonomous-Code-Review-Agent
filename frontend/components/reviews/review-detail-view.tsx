@@ -293,6 +293,17 @@ export function ReviewDetailView() {
             />
           </div>
           <p className="text-sm text-muted">
+            {review.source_provider === "azure_devops" ? (
+              <>
+                Azure DevOps
+                {" · "}
+              </>
+            ) : review.source_provider === "github" ? (
+              <>
+                GitHub
+                {" · "}
+              </>
+            ) : null}
             {review.repository_full_name ? (
               <>
                 <span className="font-mono text-text">

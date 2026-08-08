@@ -34,7 +34,11 @@ export type ProjectActivityAction =
   | "GITHUB_CONNECTED"
   | "GITHUB_DISCONNECTED"
   | "GITHUB_REPOSITORY_ATTACHED"
-  | "GITHUB_REVIEW_STARTED";
+  | "GITHUB_REVIEW_STARTED"
+  | "AZURE_DEVOPS_CONNECTED"
+  | "AZURE_DEVOPS_DISCONNECTED"
+  | "AZURE_DEVOPS_REPOSITORY_ATTACHED"
+  | "AZURE_DEVOPS_REVIEW_STARTED";
 
 export const REVIEW_CATEGORIES = [
   "Bug",
@@ -70,6 +74,11 @@ export interface Project {
   github_repo?: string | null;
   github_repo_id?: string | null;
   last_analyzed_commit?: string | null;
+  azure_organization?: string | null;
+  azure_project?: string | null;
+  azure_project_id?: string | null;
+  azure_repository_id?: string | null;
+  azure_repository_name?: string | null;
   created_at: string;
   updated_at: string;
 }

@@ -72,6 +72,25 @@ def setup_database() -> Generator[None, None, None]:
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
+    get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _isolate_settings(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
+    monkeypatch.setenv("JWT_SECRET", "test-secret-key-phase10")
+    monkeypatch.setenv("UPLOAD_STORAGE_PATH", "/tmp/codeguardian-test-uploads-phase10")
+    monkeypatch.setenv("REVIEW_INLINE", "true")
+    monkeypatch.setenv("MAX_GITHUB_SOURCE_MB", "1")
+    monkeypatch.setenv("GITHUB_CLIENT_ID", "test-client-id")
+    monkeypatch.setenv("GITHUB_CLIENT_SECRET", "test-client-secret")
+    monkeypatch.setenv(
+        "GITHUB_REDIRECT_URI",
+        "http://localhost:8000/api/v1/github/callback",
+    )
+    monkeypatch.setenv("TOKEN_ENCRYPTION_KEY", "phase10-token-encryption-secret")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture()
@@ -493,7 +512,6 @@ def test_commit_pinning_and_github_review(client: TestClient, db: Session) -> No
     with (
         oauth_patch,
         api_patch,
-        patch("app.review_engine.static_analysis.run_static_analyzers", return_value=([], [])),
         patch(
             "app.review_engine.pipeline.call_ai_analysis",
             return_value=([], False, "unavailable"),

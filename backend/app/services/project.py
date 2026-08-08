@@ -126,6 +126,15 @@ def serialize_project(project: Project) -> ProjectResponse:
     provider_status = provider_impl.connection_status()
     if provider == RepositoryProvider.GITHUB and project.github_owner and project.github_repo:
         provider_status = f"GitHub · {project.github_owner}/{project.github_repo}"
+    elif (
+        provider == RepositoryProvider.AZURE_DEVOPS
+        and project.azure_organization
+        and project.azure_repository_name
+    ):
+        provider_status = (
+            f"Azure DevOps · {project.azure_organization}/"
+            f"{project.azure_project or '-'}/{project.azure_repository_name}"
+        )
 
     return ProjectResponse(
         id=project.id,
@@ -151,6 +160,11 @@ def serialize_project(project: Project) -> ProjectResponse:
         github_repo=project.github_repo,
         github_repo_id=project.github_repo_id,
         last_analyzed_commit=project.last_analyzed_commit,
+        azure_organization=project.azure_organization,
+        azure_project=project.azure_project,
+        azure_project_id=project.azure_project_id,
+        azure_repository_id=project.azure_repository_id,
+        azure_repository_name=project.azure_repository_name,
         created_at=project.created_at,
         updated_at=project.updated_at,
     )
@@ -601,6 +615,19 @@ class ProjectService:
             source_provider = ReviewSourceProvider.GITHUB.value
             if project.github_owner and project.github_repo:
                 repository_full_name = f"{project.github_owner}/{project.github_repo}"
+        elif project.repository_provider == RepositoryProvider.AZURE_DEVOPS.value:
+            from app.models.enums import ReviewSourceProvider
+            from app.services.azure_devops_service import AzureDevOpsService
+
+            azure = AzureDevOpsService(self.db)
+            commit_sha = azure.resolve_commit(owner, project, branch)
+            source_provider = ReviewSourceProvider.AZURE_DEVOPS.value
+            if project.azure_organization and project.azure_repository_name:
+                project_part = project.azure_project or ""
+                repository_full_name = (
+                    f"{project.azure_organization}/{project_part}/"
+                    f"{project.azure_repository_name}"
+                )
         elif project.repository_provider == RepositoryProvider.UPLOAD.value:
             from app.models.enums import ReviewSourceProvider
 
@@ -635,6 +662,18 @@ class ProjectService:
                 project,
                 owner,
                 ProjectActivityAction.GITHUB_REVIEW_STARTED,
+                {
+                    "review_id": str(review.id),
+                    "branch": review.branch,
+                    "commit_sha": commit_sha,
+                    "repository": repository_full_name,
+                },
+            )
+        if source_provider == "azure_devops":
+            self._record(
+                project,
+                owner,
+                ProjectActivityAction.AZURE_DEVOPS_REVIEW_STARTED,
                 {
                     "review_id": str(review.id),
                     "branch": review.branch,

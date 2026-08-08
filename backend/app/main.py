@@ -10,7 +10,17 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from app.api.errors import register_exception_handlers
-from app.api.routes import auth, chat, dashboard, github, health, projects, reports, reviews
+from app.api.routes import (
+    auth,
+    azure_devops,
+    chat,
+    dashboard,
+    github,
+    health,
+    projects,
+    reports,
+    reviews,
+)
 from app.api.routes.auth import limiter
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
@@ -63,6 +73,7 @@ app.include_router(reviews.router, prefix=settings.api_prefix)
 app.include_router(chat.router, prefix=settings.api_prefix)
 app.include_router(reports.router, prefix=settings.api_prefix)
 app.include_router(github.router, prefix=settings.api_prefix)
+app.include_router(azure_devops.router, prefix=settings.api_prefix)
 
 
 @app.get("/")

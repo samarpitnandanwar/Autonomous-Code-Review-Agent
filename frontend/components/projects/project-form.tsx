@@ -170,17 +170,13 @@ export function ProjectForm({
           <SelectContent>
             <SelectItem value="none">None (connect later)</SelectItem>
             <SelectItem value="github">GitHub</SelectItem>
-            <SelectItem value="azure_devops">
-              Azure DevOps (coming soon)
-            </SelectItem>
+            <SelectItem value="azure_devops">Azure DevOps</SelectItem>
             <SelectItem value="upload">ZIP Upload</SelectItem>
           </SelectContent>
         </Select>
         <p className="text-xs text-muted">
-          Prefer{" "}
-          <span className="text-text">Create Project → GitHub</span> to select a
-          repository after connecting your account. Manual GitHub URLs are
-          optional.
+          Prefer Create Project → GitHub or Azure DevOps to select a repository
+          after connecting your account.
         </p>
       </div>
 

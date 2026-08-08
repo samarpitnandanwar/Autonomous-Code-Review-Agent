@@ -148,6 +148,26 @@ def run_review_pipeline(review_id: str) -> None:
                 review.repository_full_name = (
                     f"{project.github_owner}/{project.github_repo}"
                 )
+        elif project.repository_provider == RepositoryProvider.AZURE_DEVOPS.value:
+            if not review.commit_sha:
+                raise ValidationAppError(
+                    "Azure DevOps review is missing a pinned commit SHA."
+                )
+            from app.services.azure_devops_service import AzureDevOpsService
+
+            azure = AzureDevOpsService(db)
+            storage_key = azure.download_source_for_review(
+                project.owner_id,
+                project,
+                commit_sha=review.commit_sha,
+                review_id=review.id,
+            )
+            review.source_provider = "azure_devops"
+            if project.azure_organization and project.azure_repository_name:
+                project_part = project.azure_project or ""
+                review.repository_full_name = (
+                    f"{project.azure_organization}/{project_part}/{project.azure_repository_name}"
+                )
         else:
             raise ValidationAppError(
                 "This project source provider cannot be reviewed yet."
@@ -178,7 +198,10 @@ def run_review_pipeline(review_id: str) -> None:
             ],
             "file_count": len(files),
         }
-        if review.commit_sha and project.repository_provider == RepositoryProvider.GITHUB.value:
+        if review.commit_sha and project.repository_provider in {
+            RepositoryProvider.GITHUB.value,
+            RepositoryProvider.AZURE_DEVOPS.value,
+        }:
             project.last_analyzed_commit = review.commit_sha
             db.add(project)
         db.add(review)

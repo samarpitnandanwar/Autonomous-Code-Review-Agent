@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FolderGit2, Plus, Search } from "lucide-react";
+import { FolderGit2, Cloud, Plus, Search } from "lucide-react";
 
+import { AzureDevOpsProjectWizard } from "@/components/azure-devops/azure-project-wizard";
 import { GitHubProjectWizard } from "@/components/github/github-project-wizard";
 import {
   ProjectForm,
@@ -28,8 +29,10 @@ import { toast } from "@/components/ui/toast";
 import { typography } from "@/lib/constants/design-tokens";
 import { ApiError } from "@/lib/api/config";
 import { useAuth } from "@/hooks/use-auth";
+import { azureDevOpsService } from "@/services/azure-devops";
 import { githubService } from "@/services/github";
 import { projectService } from "@/services/projects";
+import type { AzureDevOpsConnection } from "@/types/azure-devops";
 import type { GitHubConnection } from "@/types/github";
 import type { Project } from "@/types/platform";
 
@@ -49,6 +52,8 @@ export function ProjectsView() {
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [connection, setConnection] = useState<GitHubConnection | null>(null);
+  const [azureConnection, setAzureConnection] =
+    useState<AzureDevOpsConnection | null>(null);
 
   async function load(overrides?: {
     search?: string;
@@ -104,14 +109,14 @@ export function ProjectsView() {
   useEffect(() => {
     if (!(isInitialized && isAuthenticated && modalOpen)) return;
     let cancelled = false;
-    void githubService
-      .getConnection()
-      .then((data) => {
-        if (!cancelled) setConnection(data);
-      })
-      .catch(() => {
-        if (!cancelled) setConnection(null);
-      });
+    void Promise.all([
+      githubService.getConnection().catch(() => null),
+      azureDevOpsService.getConnection().catch(() => null),
+    ]).then(([github, azure]) => {
+      if (cancelled) return;
+      setConnection(github);
+      setAzureConnection(azure);
+    });
     return () => {
       cancelled = true;
     };
@@ -275,11 +280,21 @@ export function ProjectsView() {
               <FolderGit2 className="size-4" />
               GitHub
             </TabsTrigger>
+            <TabsTrigger value="azure">
+              <Cloud className="size-4" />
+              Azure DevOps
+            </TabsTrigger>
             <TabsTrigger value="manual">Manual / ZIP</TabsTrigger>
           </TabsList>
           <TabsContent value="github" className="mt-4">
             <GitHubProjectWizard
               connection={connection}
+              onCancel={() => setModalOpen(false)}
+            />
+          </TabsContent>
+          <TabsContent value="azure" className="mt-4">
+            <AzureDevOpsProjectWizard
+              connection={azureConnection}
               onCancel={() => setModalOpen(false)}
             />
           </TabsContent>

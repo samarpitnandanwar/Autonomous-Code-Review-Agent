@@ -46,6 +46,7 @@ import { typography } from "@/lib/constants/design-tokens";
 import { formatRelativeTime } from "@/lib/utils";
 import { ApiError } from "@/lib/api/config";
 import { useAuth } from "@/hooks/use-auth";
+import { azureDevOpsService } from "@/services/azure-devops";
 import { githubService } from "@/services/github";
 import { projectService } from "@/services/projects";
 import type {
@@ -125,14 +126,17 @@ export function ProjectDetailView() {
   async function refreshGitHub() {
     setRefreshing(true);
     try {
-      const updated = await githubService.refreshProject(params.projectId);
+      const updated =
+        project?.repository_provider === "azure_devops"
+          ? await azureDevOpsService.refreshProject(params.projectId)
+          : await githubService.refreshProject(params.projectId);
       setProject(updated);
       toast.success("Repository metadata refreshed.");
     } catch (err) {
       toast.error(
         err instanceof ApiError
           ? err.message
-          : "Unable to refresh GitHub repository.",
+          : "Unable to refresh repository metadata.",
       );
     } finally {
       setRefreshing(false);
@@ -270,21 +274,36 @@ export function ProjectDetailView() {
                 </span>
               </>
             ) : null}
+            {project.repository_provider === "azure_devops" &&
+            project.azure_organization ? (
+              <>
+                <span>·</span>
+                <span>
+                  {project.azure_organization}/{project.azure_project}/
+                  {project.azure_repository_name}
+                </span>
+              </>
+            ) : null}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {project.repository_provider === "github" && project.repository_url ? (
+          {(project.repository_provider === "github" ||
+            project.repository_provider === "azure_devops") &&
+          project.repository_url ? (
             <Button asChild variant="outline">
               <a
                 href={project.repository_url}
                 target="_blank"
                 rel="noreferrer"
               >
-                Open GitHub
+                {project.repository_provider === "azure_devops"
+                  ? "Open Azure DevOps"
+                  : "Open GitHub"}
               </a>
             </Button>
           ) : null}
-          {project.repository_provider === "github" ? (
+          {project.repository_provider === "github" ||
+          project.repository_provider === "azure_devops" ? (
             <Button
               variant="outline"
               onClick={() => void refreshGitHub()}

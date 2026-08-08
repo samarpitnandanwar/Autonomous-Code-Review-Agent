@@ -1,6 +1,7 @@
 """ORM models package."""
 
 from app.models.auth_session import AuthSession
+from app.models.azure_devops_connection import AzureDevOpsConnection
 from app.models.chat_conversation import ChatConversation
 from app.models.chat_message import ChatMessage
 from app.models.github_connection import GitHubConnection
@@ -12,6 +13,7 @@ from app.models.user import User
 
 __all__ = [
     "AuthSession",
+    "AzureDevOpsConnection",
     "ChatConversation",
     "ChatMessage",
     "GitHubConnection",

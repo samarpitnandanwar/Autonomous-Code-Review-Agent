@@ -171,6 +171,11 @@ class ProjectResponse(BaseModel):
     github_repo: str | None = None
     github_repo_id: str | None = None
     last_analyzed_commit: str | None = None
+    azure_organization: str | None = None
+    azure_project: str | None = None
+    azure_project_id: str | None = None
+    azure_repository_id: str | None = None
+    azure_repository_name: str | None = None
     created_at: datetime
     updated_at: datetime
 
