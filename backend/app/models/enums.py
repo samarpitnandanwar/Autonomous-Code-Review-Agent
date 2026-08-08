@@ -57,6 +57,12 @@ class FindingSource(str, Enum):
     AI_AGENT = "AI_AGENT"
 
 
+class ChatMessageRole(str, Enum):
+    USER = "USER"
+    ASSISTANT = "ASSISTANT"
+    SYSTEM = "SYSTEM"
+
+
 class ProjectActivityAction(str, Enum):
     CREATE = "CREATE"
     UPDATE = "UPDATE"

@@ -48,6 +48,10 @@ export async function apiClient<T>(
     }
   }
 
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
   const payload = await parseJson<T>(response);
   if (!response.ok) {
     throw new ApiError(

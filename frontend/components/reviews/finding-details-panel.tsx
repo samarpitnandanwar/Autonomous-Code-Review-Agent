@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, Copy } from "lucide-react";
+import Link from "next/link";
+import { Bot, ChevronDown, ChevronRight, Copy } from "lucide-react";
 
 import { CodeDiff } from "@/components/code/code-diff";
 import { Button } from "@/components/ui/button";
@@ -59,12 +60,16 @@ function sourceLabel(source?: string | null): string {
 export interface FindingDetailsPanelProps {
   finding: ReviewFinding | null;
   originalSource?: string | null;
+  projectId?: string | null;
+  reviewId?: string | null;
   className?: string;
 }
 
 export function FindingDetailsPanel({
   finding,
   originalSource,
+  projectId,
+  reviewId,
   className,
 }: FindingDetailsPanelProps) {
   if (!finding) {
@@ -85,6 +90,11 @@ export function FindingDetailsPanel({
         )
       : finding.original_code;
 
+  const askAiHref =
+    projectId && reviewId
+      ? `/ai-chat?project_id=${encodeURIComponent(projectId)}&review_id=${encodeURIComponent(reviewId)}&finding_id=${encodeURIComponent(finding.id)}&prompt=${encodeURIComponent("Explain this finding and how I should fix it.")}`
+      : null;
+
   return (
     <div className={cn("rounded-lg border border-border bg-surface p-4", className)}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -96,6 +106,14 @@ export function FindingDetailsPanel({
           <h2 className={typography.sectionTitle}>{finding.title}</h2>
         </div>
         <div className="flex flex-wrap gap-2">
+          {askAiHref ? (
+            <Button asChild size="sm">
+              <Link href={askAiHref}>
+                <Bot className="size-3.5" />
+                Ask AI
+              </Link>
+            </Button>
+          ) : null}
           <Button
             type="button"
             size="sm"

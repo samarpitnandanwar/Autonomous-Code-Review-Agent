@@ -60,6 +60,15 @@ class Settings(BaseSettings):
     review_inline: bool = False
     review_sync_fallback: bool = True
 
+    # Phase 8 developer chat
+    max_chat_context_files: int = 3
+    max_chat_context_chars: int = 24000
+    max_chat_history_messages: int = 20
+    max_chat_message_length: int = 4000
+    max_chat_source_file_size: int = 262144
+    chat_rate_limit_per_minute: int = 20
+    chat_ai_timeout_seconds: int = 90
+
     @property
     def cors_origin_list(self) -> list[str]:
         origins = [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

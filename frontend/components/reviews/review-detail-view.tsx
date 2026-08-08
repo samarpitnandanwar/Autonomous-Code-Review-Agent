@@ -539,6 +539,8 @@ export function ReviewDetailView() {
               <FindingDetailsPanel
                 finding={selectedFinding}
                 originalSource={fileContent || null}
+                projectId={review.project_id}
+                reviewId={review.id}
               />
             </div>
           </div>
