@@ -15,7 +15,8 @@ from app.storage import StorageBackend, get_storage_backend
 
 def sanitize_review_relative_path(raw_path: str) -> str:
     """Normalize and reject path traversal / absolute paths."""
-    decoded = unquote(raw_path or "").replace("\\", "/")
+    original = raw_path or ""
+    decoded = unquote(original).replace("\\", "/")
     # Decode repeatedly to catch double-encoded traversal (%252e%252e).
     for _ in range(3):
         again = unquote(decoded)
@@ -24,11 +25,18 @@ def sanitize_review_relative_path(raw_path: str) -> str:
         decoded = again.replace("\\", "/")
     while "//" in decoded:
         decoded = decoded.replace("//", "/")
+    # Reject absolute forms before stripping separators.
+    if (
+        decoded.startswith("/")
+        or decoded.startswith("~")
+        or original.startswith("/")
+        or original.startswith("\\")
+        or (len(decoded) >= 2 and decoded[1] == ":")
+    ):
+        raise ValidationAppError("Absolute paths are not allowed.")
     cleaned = decoded.lstrip("/")
     if not cleaned:
         raise ValidationAppError("File path is required.")
-    if cleaned.startswith("~") or (len(cleaned) >= 2 and cleaned[1] == ":"):
-        raise ValidationAppError("Absolute paths are not allowed.")
     parts = [part for part in cleaned.split("/") if part not in ("", ".")]
     if not parts:
         raise ValidationAppError("File path is required.")

@@ -70,10 +70,14 @@ FIXTURES = Path(__file__).parent / "fixtures" / "repos"
 
 @pytest.fixture(autouse=True)
 def setup_database() -> Generator[None, None, None]:
+    os.environ["REVIEW_INLINE"] = "true"
+    os.environ["REVIEW_SYNC_FALLBACK"] = "true"
+    get_settings.cache_clear()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
+    get_settings.cache_clear()
 
 
 @pytest.fixture()

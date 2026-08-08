@@ -74,10 +74,14 @@ FIXTURES = Path(__file__).parent / "fixtures" / "repos"
 
 @pytest.fixture(autouse=True)
 def setup_database() -> Generator[None, None, None]:
+    os.environ["REVIEW_INLINE"] = "true"
+    os.environ["REVIEW_SYNC_FALLBACK"] = "true"
+    get_settings.cache_clear()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
+    get_settings.cache_clear()
 
 
 @pytest.fixture()
@@ -281,8 +285,6 @@ def test_cancel_review(client: TestClient, db: Session, monkeypatch: pytest.Monk
     headers = _auth_headers(db)
     # Force queued without executing pipeline immediately by disabling inline.
     monkeypatch.setenv("REVIEW_INLINE", "false")
-    get_settings.cache_clear()
-    # Also disable fallback so it stays queued if celery fails.
     monkeypatch.setenv("REVIEW_SYNC_FALLBACK", "false")
     get_settings.cache_clear()
 
@@ -313,6 +315,7 @@ def test_cancel_review(client: TestClient, db: Session, monkeypatch: pytest.Monk
     )
     assert cancelled.status_code == 200
     assert cancelled.json()["status"] == "cancelled"
+    get_settings.cache_clear()
 
 
 def test_review_ownership_isolation(client: TestClient, db: Session) -> None:

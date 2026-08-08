@@ -118,60 +118,69 @@ export function ReviewDetailView() {
       void load({ quiet: true });
     }, 2500);
     return () => window.clearInterval(handle);
-  }, [review?.status, review?.id, load]);
+  }, [review, load]);
 
   const filteredFindings = useMemo(() => {
     if (!review) return [] as ReviewFinding[];
     return filterFindings(review.findings, filters);
   }, [review, filters]);
 
-  useEffect(() => {
-    if (!filteredFindings.length) {
-      setSelectedId(null);
-      return;
+  const activeFindingId = useMemo(() => {
+    if (!filteredFindings.length) return null;
+    if (selectedId && filteredFindings.some((item) => item.id === selectedId)) {
+      return selectedId;
     }
-    if (!selectedId || !filteredFindings.some((item) => item.id === selectedId)) {
-      setSelectedId(filteredFindings[0].id);
-    }
+    return filteredFindings[0]?.id ?? null;
   }, [filteredFindings, selectedId]);
 
   const selectedFinding =
-    filteredFindings.find((item) => item.id === selectedId) ?? null;
+    filteredFindings.find((item) => item.id === activeFindingId) ?? null;
 
   const selectedIndex = selectedFinding
     ? filteredFindings.findIndex((item) => item.id === selectedFinding.id)
     : -1;
 
   useEffect(() => {
-    if (!review || !selectedFinding) {
-      setFileContent("");
-      setFileLanguage(null);
-      setFileError(null);
-      return;
-    }
-    const path = selectedFinding.file_path;
-    const cached = fileCache.current.get(`${review.id}:${path}`);
-    if (cached) {
-      setFileContent(cached.content);
-      setFileLanguage(cached.language);
-      setFileError(null);
-      return;
-    }
     let cancelled = false;
-    setFileLoading(true);
-    setFileError(null);
-    void reviewService
-      .getFile(review.id, path)
-      .then((payload) => {
+
+    async function loadSelectedFile() {
+      if (!review || !selectedFinding) {
+        if (!cancelled) {
+          setFileContent("");
+          setFileLanguage(null);
+          setFileError(null);
+          setFileLoading(false);
+        }
+        return;
+      }
+
+      const path = selectedFinding.file_path;
+      const cacheKey = `${review.id}:${path}`;
+      const cached = fileCache.current.get(cacheKey);
+      if (cached) {
+        if (!cancelled) {
+          setFileContent(cached.content);
+          setFileLanguage(cached.language);
+          setFileError(null);
+          setFileLoading(false);
+        }
+        return;
+      }
+
+      if (!cancelled) {
+        setFileLoading(true);
+        setFileError(null);
+      }
+      try {
+        const payload = await reviewService.getFile(review.id, path);
         if (cancelled) return;
-        fileCache.current.set(`${review.id}:${path}`, {
+        fileCache.current.set(cacheKey, {
           content: payload.content,
           language: payload.language,
         });
         setFileContent(payload.content);
         setFileLanguage(payload.language);
-      })
-      .catch((err) => {
+      } catch (err) {
         if (cancelled) return;
         setFileContent(selectedFinding.original_code ?? "");
         setFileLanguage(null);
@@ -180,14 +189,16 @@ export function ReviewDetailView() {
             ? err.message
             : "Source file is unavailable for this finding.",
         );
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setFileLoading(false);
-      });
+      }
+    }
+
+    void loadSelectedFile();
     return () => {
       cancelled = true;
     };
-  }, [review, selectedFinding?.id, selectedFinding?.file_path]);
+  }, [review, selectedFinding]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -496,7 +507,7 @@ export function ReviewDetailView() {
               </div>
               <FindingList
                 findings={filteredFindings}
-                selectedId={selectedId}
+                selectedId={activeFindingId}
                 onSelect={setSelectedId}
                 className="max-h-[28rem] pr-1"
                 emptyTitle={
