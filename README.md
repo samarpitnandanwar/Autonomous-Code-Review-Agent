@@ -2,7 +2,9 @@
 
 Autonomous AI code review platform for security, quality, performance, and architecture analysis.
 
-**Phase 1 — Foundation** is implemented. Do not expect auth, reviews, or dashboards yet.
+**Phase 2 — Design System** is implemented. Auth, AI reviews, and provider integrations are deferred.
+
+Open the design-system dashboard at http://localhost:3000/dashboard
 
 ## Architecture
 
@@ -140,12 +142,12 @@ Key placeholders:
 
 | Phase | Status | Scope |
 |-------|--------|-------|
-| 1 Foundation | **Current** | Monorepo, services, Docker, health checks |
-| 2 Design system | Planned | Theme, layout, reusable UI |
+| 1 Foundation | Complete | Monorepo, services, Docker, health checks |
+| 2 Design system | **Current** | Theme, layout, reusable UI, dashboard preview |
 | 3 Authentication | Planned | JWT auth, protected routes |
-| 4–12 | Planned | Dashboard → enterprise features |
+| 4–12 | Planned | Dashboard data → enterprise features |
 
-Stop after Phase 1 until explicitly instructed to proceed.
+Stop after Phase 2 until explicitly instructed to proceed.
 
 ## License
 

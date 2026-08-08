@@ -2,11 +2,12 @@
 
 Next.js App Router frontend for CodeGuardian AI.
 
-## Phase 1
+## Phase 2
 
-- Dark branded landing page
-- Aggregated health API at `/api/health`
-- Environment-driven backend / AI service URLs
+- Dark-first CodeGuardian design system
+- App shell (sidebar, navbar, breadcrumbs, command menu)
+- Reusable UI + domain components
+- Dashboard preview with isolated mock data (`lib/mock-data`)
 
 ## Commands
 
@@ -16,7 +17,14 @@ npm run dev
 npm run lint
 npm run typecheck
 npm test
+npm run build
 ```
+
+Key routes:
+
+- `/` — landing + platform health
+- `/dashboard` — design system dashboard
+- `/projects`, `/reviews`, `/reports`, `/ai-chat`, `/analytics`, `/settings`, `/integrations`
 
 Environment variables:
 
