@@ -1,0 +1,59 @@
+"""CodeGuardian AI Backend — FastAPI entrypoint."""
+
+from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.routes import health
+from app.core.config import get_settings
+from app.core.logging import configure_logging, get_logger
+from app.middleware.request_id import RequestIdMiddleware
+
+settings = get_settings()
+configure_logging()
+logger = get_logger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    logger.info(
+        "Starting %s v%s (%s)",
+        settings.app_name,
+        settings.app_version,
+        settings.environment,
+    )
+    yield
+
+
+app = FastAPI(
+    title=settings.app_name,
+    version=settings.app_version,
+    docs_url="/docs",
+    redoc_url="/redoc",
+    lifespan=lifespan,
+)
+
+app.add_middleware(RequestIdMiddleware)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(health.router)
+app.include_router(health.router, prefix=settings.api_prefix)
+
+
+@app.get("/")
+def root() -> dict[str, str]:
+    return {
+        "service": "backend",
+        "name": "CodeGuardian AI",
+        "version": settings.app_version,
+        "docs": "/docs",
+        "health": "/health",
+    }
