@@ -1,8 +1,9 @@
 """AI analysis routes."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.agents.coordinator import AICoordinator
+from app.api.dependencies.auth import require_ai_service_token
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.schemas.analyze import AnalyzeRequest, AnalyzeResponse
@@ -12,7 +13,10 @@ logger = get_logger(__name__)
 
 
 @router.post("/analyze", response_model=AnalyzeResponse)
-def analyze(payload: AnalyzeRequest) -> AnalyzeResponse:
+def analyze(
+    payload: AnalyzeRequest,
+    _: None = Depends(require_ai_service_token),
+) -> AnalyzeResponse:
     settings = get_settings()
     logger.info(
         "ai_request_started review_id=%s project_id=%s chunks=%s",

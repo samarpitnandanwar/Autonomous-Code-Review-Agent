@@ -25,3 +25,20 @@ def liveness(settings: Settings = Depends(get_settings)) -> HealthResponse:
         environment=settings.environment,
         dependencies=[],
     )
+
+
+@router.get("/health/ready", response_model=HealthResponse)
+def readiness(settings: Settings = Depends(get_settings)) -> HealthResponse:
+    """Readiness probe — PostgreSQL and Redis must be available (AI may be degraded)."""
+    service = HealthService(settings)
+    postgres = service._check_postgres()
+    redis = service._check_redis()
+    ai = service._check_ai_service()
+    critical_ok = postgres.status == "ok" and redis.status == "ok"
+    return HealthResponse(
+        status="ok" if critical_ok else "unavailable",
+        service="backend",
+        version=settings.app_version,
+        environment=settings.environment,
+        dependencies=[postgres, redis, ai],
+    )

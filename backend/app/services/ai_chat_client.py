@@ -34,10 +34,14 @@ def call_ai_chat(
         "context": context,
     }
     try:
+        headers = {}
+        if settings.ai_service_token:
+            headers["X-AI-Service-Token"] = settings.ai_service_token
         with httpx.Client(timeout=settings.chat_ai_timeout_seconds) as client:
             response = client.post(
                 f"{settings.ai_service_url.rstrip('/')}/api/v1/chat",
                 json=payload,
+                headers=headers,
             )
         if response.status_code >= 400:
             logger.warning(

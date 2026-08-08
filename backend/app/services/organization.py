@@ -927,7 +927,7 @@ class OrganizationService:
             OrganizationActivityAction.MEMBER_INVITED,
             {"email": email, "role": payload.role.value},
         )
-        accept_url = f"{self.frontend_base_url}/invitations/accept?token=redacted"
+        accept_url = f"{self.frontend_base_url}/invitations/accept?token={raw_token}"
         self.email.send_invitation(
             InvitationEmailPayload(
                 to_email=email,
