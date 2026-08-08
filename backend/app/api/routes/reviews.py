@@ -39,3 +39,12 @@ def get_review(
     db: Session = Depends(get_db),
 ) -> ReviewDetailResponse:
     return ProjectService(db).get_review(current_user, review_id)
+
+
+@router.post("/{review_id}/cancel", response_model=ReviewDetailResponse)
+def cancel_review(
+    review_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ReviewDetailResponse:
+    return ProjectService(db).cancel_review(current_user, review_id)

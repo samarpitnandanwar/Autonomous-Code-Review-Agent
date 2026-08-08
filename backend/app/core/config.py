@@ -49,6 +49,17 @@ class Settings(BaseSettings):
     upload_storage_path: str = "/tmp/codeguardian-uploads"
     max_zip_upload_mb: int = 50
 
+    # Phase 6 review engine limits
+    max_review_files: int = 400
+    max_review_file_size: int = 262144
+    max_total_source_size: int = 20971520
+    max_ai_context_size: int = 80000
+    max_ai_chunks: int = 24
+    review_timeout_seconds: int = 600
+    ai_request_timeout_seconds: int = 120
+    review_inline: bool = False
+    review_sync_fallback: bool = True
+
     @property
     def cors_origin_list(self) -> list[str]:
         origins = [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

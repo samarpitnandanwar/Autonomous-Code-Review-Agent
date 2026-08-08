@@ -122,7 +122,7 @@ class ProjectDeleteRequest(BaseModel):
 class StartReviewRequest(BaseModel):
     branch: str | None = Field(default=None, max_length=200)
     categories: list[str] | None = None
-    with_sample_findings: bool = True
+    with_sample_findings: bool = False
 
     @field_validator("categories")
     @classmethod
@@ -135,6 +135,14 @@ class StartReviewRequest(BaseModel):
         if unknown:
             raise ValueError(f"Unknown review categories: {', '.join(unknown)}")
         return cleaned
+
+
+class CreateDevReviewRequest(BaseModel):
+    """Development helper that still creates sample findings synchronously."""
+
+    branch: str | None = Field(default=None, max_length=200)
+    with_sample_findings: bool = True
+    categories: list[str] | None = None
 
 
 class ProjectResponse(BaseModel):
@@ -181,8 +189,15 @@ class ReviewFindingResponse(BaseModel):
     end_line: int | None
     severity: FindingSeverity
     category: str
+    rule_id: str | None = None
     title: str
     description: str
+    why_it_matters: str | None = None
+    recommendation: str | None = None
+    original_code: str | None = None
+    suggested_code: str | None = None
+    confidence: float | None = None
+    source: str = "STATIC_ANALYZER"
     created_at: datetime
 
 
@@ -195,12 +210,22 @@ class ReviewResponse(BaseModel):
     status: ReviewStatus
     branch: str
     quality_score: float | None
+    security_score: float | None = None
+    reliability_score: float | None = None
+    performance_score: float | None = None
+    architecture_score: float | None = None
+    maintainability_score: float | None = None
+    testing_score: float | None = None
     critical_count: int
     high_count: int
     medium_count: int
     low_count: int
     info_count: int
     findings_count: int
+    progress_message: str | None = None
+    error_message: str | None = None
+    language_summary: dict | None = None
+    ai_analysis_available: bool = True
     started_at: datetime | None
     completed_at: datetime | None
     created_at: datetime
@@ -224,14 +249,6 @@ class PaginatedFindingsResponse(BaseModel):
     page: int
     page_size: int
     total_pages: int
-
-
-class CreateDevReviewRequest(BaseModel):
-    """Backward-compatible alias for StartReviewRequest."""
-
-    branch: str | None = Field(default=None, max_length=200)
-    with_sample_findings: bool = True
-    categories: list[str] | None = None
 
 
 class ProjectActivityResponse(BaseModel):

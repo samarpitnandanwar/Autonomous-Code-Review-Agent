@@ -11,11 +11,16 @@ export type ProjectHealthStatus =
   | "no_data";
 export type ReviewStatus =
   | "queued"
-  | "running"
+  | "preparing"
+  | "scanning"
+  | "analyzing"
+  | "aggregating"
   | "completed"
+  | "partial"
   | "failed"
   | "cancelled";
 export type FindingSeverity = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "INFO";
+export type FindingSource = "STATIC_ANALYZER" | "AI_AGENT";
 export type ProjectActivityAction =
   | "CREATE"
   | "UPDATE"
@@ -24,7 +29,8 @@ export type ProjectActivityAction =
   | "DELETE"
   | "REVIEW_STARTED"
   | "REVIEW_COMPLETED"
-  | "REVIEW_FAILED";
+  | "REVIEW_FAILED"
+  | "REVIEW_CANCELLED";
 
 export const REVIEW_CATEGORIES = [
   "Bug",
@@ -98,8 +104,15 @@ export interface ReviewFinding {
   end_line: number | null;
   severity: FindingSeverity;
   category: string;
+  rule_id?: string | null;
   title: string;
   description: string;
+  why_it_matters?: string | null;
+  recommendation?: string | null;
+  original_code?: string | null;
+  suggested_code?: string | null;
+  confidence?: number | null;
+  source?: FindingSource;
   created_at: string;
 }
 
@@ -110,12 +123,22 @@ export interface Review {
   status: ReviewStatus;
   branch: string;
   quality_score: number | null;
+  security_score?: number | null;
+  reliability_score?: number | null;
+  performance_score?: number | null;
+  architecture_score?: number | null;
+  maintainability_score?: number | null;
+  testing_score?: number | null;
   critical_count: number;
   high_count: number;
   medium_count: number;
   low_count: number;
   info_count: number;
   findings_count: number;
+  progress_message?: string | null;
+  error_message?: string | null;
+  language_summary?: Record<string, unknown> | null;
+  ai_analysis_available?: boolean;
   started_at: string | null;
   completed_at: string | null;
   created_at: string;

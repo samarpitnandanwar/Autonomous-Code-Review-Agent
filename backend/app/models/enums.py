@@ -24,8 +24,12 @@ class ProjectHealthStatus(str, Enum):
 
 class ReviewStatus(str, Enum):
     QUEUED = "queued"
-    RUNNING = "running"
+    PREPARING = "preparing"
+    SCANNING = "scanning"
+    ANALYZING = "analyzing"
+    AGGREGATING = "aggregating"
     COMPLETED = "completed"
+    PARTIAL = "partial"
     FAILED = "failed"
     CANCELLED = "cancelled"
 
@@ -48,6 +52,11 @@ class FindingCategory(str, Enum):
     TESTING = "Testing"
 
 
+class FindingSource(str, Enum):
+    STATIC_ANALYZER = "STATIC_ANALYZER"
+    AI_AGENT = "AI_AGENT"
+
+
 class ProjectActivityAction(str, Enum):
     CREATE = "CREATE"
     UPDATE = "UPDATE"
@@ -57,6 +66,7 @@ class ProjectActivityAction(str, Enum):
     REVIEW_STARTED = "REVIEW_STARTED"
     REVIEW_COMPLETED = "REVIEW_COMPLETED"
     REVIEW_FAILED = "REVIEW_FAILED"
+    REVIEW_CANCELLED = "REVIEW_CANCELLED"
 
 
 DEFAULT_REVIEW_CATEGORIES: list[str] = [

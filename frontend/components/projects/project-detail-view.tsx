@@ -60,8 +60,12 @@ import { REVIEW_CATEGORIES } from "@/types/platform";
 
 const reviewStatusTone = {
   queued: "muted",
-  running: "warning",
+  preparing: "warning",
+  scanning: "warning",
+  analyzing: "warning",
+  aggregating: "warning",
   completed: "success",
+  partial: "warning",
   failed: "danger",
   cancelled: "muted",
 } as const;
@@ -156,10 +160,10 @@ export function ProjectDetailView() {
     try {
       const review = await projectService.startReview(params.projectId, {
         categories: selectedCategories,
-        with_sample_findings: true,
+        with_sample_findings: false,
       });
-      toast.success("Development review created", {
-        description: "AI review engine connects in Phase 6.",
+      toast.success("Review queued", {
+        description: "The worker is analyzing your uploaded source.",
       });
       setReviewOpen(false);
       router.push(`/reviews/${review.id}`);
@@ -495,7 +499,7 @@ export function ProjectDetailView() {
         open={reviewOpen}
         onOpenChange={setReviewOpen}
         title="Start review"
-        description="Configure categories for this development review. The autonomous AI engine connects in Phase 6 — no repository cloning or code execution happens now."
+        description="Configure categories for this review. Analysis runs asynchronously via the review worker. GitHub/Azure cloning arrives later — upload ZIP projects are supported now."
       >
         <div className="space-y-4">
           <div className="space-y-2">
@@ -535,7 +539,7 @@ export function ProjectDetailView() {
               onClick={() => void startReview()}
               disabled={starting || selectedCategories.length === 0}
             >
-              {starting ? "Starting..." : "Create development review"}
+              {starting ? "Queuing..." : "Start review"}
             </Button>
           </div>
         </div>

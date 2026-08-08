@@ -92,7 +92,9 @@ class ReviewRepository:
             .join(Project, Project.id == Review.project_id)
             .where(
                 Project.owner_id == owner_id,
-                Review.status == ReviewStatus.COMPLETED.value,
+                Review.status.in_(
+                    [ReviewStatus.COMPLETED.value, ReviewStatus.PARTIAL.value]
+                ),
             )
         )
         return int(self.db.scalar(stmt) or 0)
@@ -104,7 +106,9 @@ class ReviewRepository:
             .join(Project, Project.id == Review.project_id)
             .where(
                 Project.owner_id == owner_id,
-                Review.status == ReviewStatus.COMPLETED.value,
+                Review.status.in_(
+                    [ReviewStatus.COMPLETED.value, ReviewStatus.PARTIAL.value]
+                ),
                 Review.quality_score.is_not(None),
             )
         )
@@ -121,7 +125,9 @@ class ReviewRepository:
             .join(Project, Project.id == Review.project_id)
             .where(
                 Project.owner_id == owner_id,
-                Review.status == ReviewStatus.COMPLETED.value,
+                Review.status.in_(
+                    [ReviewStatus.COMPLETED.value, ReviewStatus.PARTIAL.value]
+                ),
                 Review.quality_score.is_not(None),
                 Review.completed_at.is_not(None),
                 Review.completed_at >= since,

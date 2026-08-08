@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String
-from sqlalchemy.dialects.postgresql import UUID as PGUUID
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
@@ -36,11 +36,25 @@ class Review(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     branch: Mapped[str] = mapped_column(String(200), nullable=False, default="main")
     quality_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    security_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    reliability_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    performance_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    architecture_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    maintainability_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    testing_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     critical_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     high_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     medium_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     low_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     info_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    progress_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    selected_categories: Mapped[list[Any] | None] = mapped_column(JSONB, nullable=True)
+    language_summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    ai_analysis_available: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    celery_task_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

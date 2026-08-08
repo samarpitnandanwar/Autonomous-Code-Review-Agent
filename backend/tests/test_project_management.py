@@ -328,7 +328,7 @@ def test_health_and_start_review(client: TestClient, db: Session) -> None:
     assert project["health"] == "no_data"
 
     started = client.post(
-        f"/api/v1/projects/{project['id']}/reviews/start",
+        f"/api/v1/projects/{project['id']}/reviews/dev",
         headers=headers,
         json={
             "categories": ["Security", "Bug", "Testing"],

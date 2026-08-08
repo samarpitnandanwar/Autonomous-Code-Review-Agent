@@ -164,10 +164,11 @@ Key placeholders:
 | 2 Design system | Complete | Theme, layout, reusable UI, dashboard preview |
 | 3 Authentication | Complete | JWT auth, protected routes, sessions |
 | 4 Dashboard data | Complete | Projects/reviews API + live dashboard |
-| 5 Project management | **Current** | Lifecycle, settings, activity, abstractions |
-| 6–12 | Planned | AI review → enterprise |
+| 5 Project management | Complete | Lifecycle, settings, activity, abstractions |
+| 6 AI review engine | **Current** | Worker queue, static + AI analysis pipeline |
+| 7–12 | Planned | Review editor → enterprise |
 
-Stop after Phase 5 until explicitly instructed to proceed.
+Stop after Phase 6 until explicitly instructed to proceed.
 
 ## License
 

@@ -20,4 +20,10 @@ export const reviewService = {
   get(reviewId: string): Promise<ReviewDetail> {
     return apiClient<ReviewDetail>(`/api/v1/reviews/${reviewId}`);
   },
+
+  cancel(reviewId: string): Promise<ReviewDetail> {
+    return apiClient<ReviewDetail>(`/api/v1/reviews/${reviewId}/cancel`, {
+      method: "POST",
+    });
+  },
 };

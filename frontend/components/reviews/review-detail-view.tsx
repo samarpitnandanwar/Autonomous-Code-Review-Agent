@@ -17,21 +17,34 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { toast } from "@/components/ui/toast";
 import { typography } from "@/lib/constants/design-tokens";
 import { formatRelativeTime } from "@/lib/utils";
 import { ApiError } from "@/lib/api/config";
 import { useAuth } from "@/hooks/use-auth";
 import { reviewService } from "@/services/reviews";
 import type { FindingSummary } from "@/lib/mock-data/types";
-import type { ReviewDetail } from "@/types/platform";
+import type { ReviewDetail, ReviewStatus } from "@/types/platform";
 
-const reviewStatusTone = {
+const reviewStatusTone: Record<ReviewStatus, "muted" | "warning" | "success" | "danger"> = {
   queued: "muted",
-  running: "warning",
+  preparing: "warning",
+  scanning: "warning",
+  analyzing: "warning",
+  aggregating: "warning",
   completed: "success",
+  partial: "warning",
   failed: "danger",
   cancelled: "muted",
-} as const;
+};
+
+const IN_FLIGHT: ReviewStatus[] = [
+  "queued",
+  "preparing",
+  "scanning",
+  "analyzing",
+  "aggregating",
+];
 
 export function ReviewDetailView() {
   const params = useParams<{ reviewId: string }>();
@@ -39,17 +52,22 @@ export function ReviewDetailView() {
   const [review, setReview] = useState<ReviewDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
-  async function load() {
-    setLoading(true);
-    setError(null);
+  async function load(options?: { quiet?: boolean }) {
+    if (!options?.quiet) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const data = await reviewService.get(params.reviewId);
       setReview(data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Unable to load review.");
+      if (!options?.quiet) {
+        setError(err instanceof ApiError ? err.message : "Unable to load review.");
+      }
     } finally {
-      setLoading(false);
+      if (!options?.quiet) setLoading(false);
     }
   }
 
@@ -64,6 +82,28 @@ export function ReviewDetailView() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isInitialized, isAuthenticated, params.reviewId]);
+
+  useEffect(() => {
+    if (!review || !IN_FLIGHT.includes(review.status)) return;
+    const handle = window.setInterval(() => {
+      void load({ quiet: true });
+    }, 2000);
+    return () => window.clearInterval(handle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [review?.status, review?.id]);
+
+  async function cancelReview() {
+    setCancelling(true);
+    try {
+      const updated = await reviewService.cancel(params.reviewId);
+      setReview(updated);
+      toast.success("Review cancelled");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Unable to cancel review.");
+    } finally {
+      setCancelling(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -97,24 +137,46 @@ export function ReviewDetailView() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-3">
-        <Button asChild variant="ghost" size="sm" className="-ml-2 w-fit">
-          <Link href={`/projects/${review.project_id}`}>
-            <ArrowLeft className="size-4" />
-            Back to project
-          </Link>
-        </Button>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className={typography.pageTitle}>{review.project_name}</h1>
-          <StatusBadge
-            label={review.status}
-            tone={reviewStatusTone[review.status]}
-          />
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="space-y-3">
+          <Button asChild variant="ghost" size="sm" className="-ml-2 w-fit">
+            <Link href={`/projects/${review.project_id}`}>
+              <ArrowLeft className="size-4" />
+              Back to project
+            </Link>
+          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className={typography.pageTitle}>{review.project_name}</h1>
+            <StatusBadge
+              label={review.status}
+              tone={reviewStatusTone[review.status]}
+            />
+          </div>
+          <p className="text-sm text-muted">
+            Branch <span className="font-mono">{review.branch}</span> ·{" "}
+            {formatRelativeTime(review.created_at)}
+          </p>
+          {review.progress_message ? (
+            <p className="text-sm text-muted">{review.progress_message}</p>
+          ) : null}
+          {review.error_message ? (
+            <p className="text-sm text-danger">{review.error_message}</p>
+          ) : null}
+          {review.ai_analysis_available === false ? (
+            <p className="text-sm text-muted">
+              AI analysis unavailable — static analysis results are shown.
+            </p>
+          ) : null}
         </div>
-        <p className="text-sm text-muted">
-          Branch <span className="font-mono">{review.branch}</span> ·{" "}
-          {formatRelativeTime(review.created_at)}
-        </p>
+        {IN_FLIGHT.includes(review.status) ? (
+          <Button
+            variant="outline"
+            disabled={cancelling}
+            onClick={() => void cancelReview()}
+          >
+            {cancelling ? "Cancelling..." : "Cancel review"}
+          </Button>
+        ) : null}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
@@ -156,18 +218,37 @@ export function ReviewDetailView() {
         </Card>
       </div>
 
+      {IN_FLIGHT.includes(review.status) ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Review in progress</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm text-muted">
+            Status updates automatically while the worker analyzes your source.
+          </CardContent>
+        </Card>
+      ) : null}
+
       <Card>
         <CardHeader>
           <CardTitle>Findings</CardTitle>
           <p className="text-xs text-muted">
-            Monaco review editing arrives in Phase 7. AI engine arrives in Phase 6.
+            Monaco review editing arrives in Phase 7.
           </p>
         </CardHeader>
         <CardContent>
           {findings.length === 0 ? (
             <EmptyState
-              title="No findings"
-              description="This review did not surface any issues."
+              title={
+                IN_FLIGHT.includes(review.status)
+                  ? "Waiting for findings"
+                  : "No findings"
+              }
+              description={
+                IN_FLIGHT.includes(review.status)
+                  ? "Findings will appear when analysis completes."
+                  : "This review did not surface any issues."
+              }
             />
           ) : (
             <FindingList findings={findings} />

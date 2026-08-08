@@ -41,8 +41,12 @@ import type { Project, Review } from "@/types/platform";
 
 const reviewStatusTone = {
   queued: "muted",
-  running: "warning",
+  preparing: "warning",
+  scanning: "warning",
+  analyzing: "warning",
+  aggregating: "warning",
   completed: "success",
+  partial: "warning",
   failed: "danger",
   cancelled: "muted",
 } as const;

@@ -70,7 +70,8 @@ def _latest_completed_review(project: Project) -> Review | None:
     completed = [
         review
         for review in project.reviews
-        if review.status == ReviewStatus.COMPLETED.value
+        if review.status
+        in {ReviewStatus.COMPLETED.value, ReviewStatus.PARTIAL.value}
     ]
     if not completed:
         return None
@@ -150,12 +151,22 @@ def serialize_review(review: Review) -> ReviewResponse:
         status=ReviewStatus(review.status),
         branch=review.branch,
         quality_score=review.quality_score,
+        security_score=review.security_score,
+        reliability_score=review.reliability_score,
+        performance_score=review.performance_score,
+        architecture_score=review.architecture_score,
+        maintainability_score=review.maintainability_score,
+        testing_score=review.testing_score,
         critical_count=review.critical_count,
         high_count=review.high_count,
         medium_count=review.medium_count,
         low_count=review.low_count,
         info_count=review.info_count,
         findings_count=review.findings_count,
+        progress_message=review.progress_message,
+        error_message=review.error_message,
+        language_summary=review.language_summary,
+        ai_analysis_available=bool(review.ai_analysis_available),
         started_at=review.started_at,
         completed_at=review.completed_at,
         created_at=review.created_at,
@@ -473,16 +484,87 @@ class ProjectService:
         self,
         owner: User,
         project_id: UUID,
-        payload: StartReviewRequest | CreateDevReviewRequest,
+        payload: StartReviewRequest,
     ) -> ReviewDetailResponse:
-        """Create a development/queued review record. No AI execution in Phase 5."""
+        """Create a queued review and dispatch the worker pipeline."""
+        from app.core.config import get_settings
+        from app.review_engine.pipeline import run_review_pipeline
+
         project = self.projects.get_owned(project_id, owner.id)
         if project is None:
             raise NotFoundError("Project not found.")
         if project.status == ProjectLifecycleStatus.ARCHIVED.value:
             raise ValidationAppError("Archived projects cannot start reviews.")
 
-        categories = getattr(payload, "categories", None) or project.enabled_categories
+        categories = payload.categories or project.enabled_categories or list(
+            DEFAULT_REVIEW_CATEGORIES
+        )
+        review = self.reviews.create(
+            project_id=project.id,
+            status=ReviewStatus.QUEUED.value,
+            branch=(payload.branch or project.default_branch).strip()
+            or project.default_branch,
+            selected_categories=list(categories),
+            progress_message="Queued for analysis",
+            ai_analysis_available=True,
+        )
+        self._record(
+            project,
+            owner,
+            ProjectActivityAction.REVIEW_STARTED,
+            {
+                "categories": categories,
+                "branch": review.branch,
+                "review_id": str(review.id),
+            },
+        )
+        self.db.commit()
+
+        settings = get_settings()
+        task_id: str | None = None
+        if settings.review_inline:
+            run_review_pipeline(str(review.id))
+            task_id = "inline"
+            self.db.expire_all()
+        else:
+            try:
+                from app.workers.review_tasks import run_review_task
+
+                async_result = run_review_task.delay(str(review.id))
+                task_id = async_result.id
+            except Exception:
+                if settings.review_sync_fallback:
+                    run_review_pipeline(str(review.id))
+                    task_id = "fallback-sync"
+                    self.db.expire_all()
+                else:
+                    raise
+
+        refreshed = self.reviews.get_owned(review.id, owner.id)
+        assert refreshed is not None
+        if task_id and task_id not in {"inline", "fallback-sync"}:
+            refreshed.celery_task_id = task_id
+            self.db.add(refreshed)
+            self.db.commit()
+            self.db.expire_all()
+            refreshed = self.reviews.get_owned(review.id, owner.id)
+            assert refreshed is not None
+        return serialize_review_detail(refreshed)
+
+    def create_dev_review(
+        self,
+        owner: User,
+        project_id: UUID,
+        payload: CreateDevReviewRequest,
+    ) -> ReviewDetailResponse:
+        """Synchronous sample review helper kept for local UI/dev fixtures."""
+        project = self.projects.get_owned(project_id, owner.id)
+        if project is None:
+            raise NotFoundError("Project not found.")
+        if project.status == ProjectLifecycleStatus.ARCHIVED.value:
+            raise ValidationAppError("Archived projects cannot start reviews.")
+
+        categories = payload.categories or project.enabled_categories
         if not categories:
             categories = list(DEFAULT_REVIEW_CATEGORIES)
 
@@ -493,11 +575,9 @@ class ProjectService:
             {"categories": categories, "branch": payload.branch or project.default_branch},
         )
 
-        # Development path: optionally create completed sample findings.
-        with_findings = getattr(payload, "with_sample_findings", True)
         now = datetime.now(UTC)
         findings_spec = []
-        if with_findings:
+        if payload.with_sample_findings:
             catalog = [
                 (
                     FindingSeverity.CRITICAL,
@@ -575,6 +655,8 @@ class ProjectService:
             medium_count=counts[FindingSeverity.MEDIUM.value],
             low_count=counts[FindingSeverity.LOW.value],
             info_count=counts[FindingSeverity.INFO.value],
+            selected_categories=list(categories),
+            progress_message="Development sample review",
             started_at=now - timedelta(minutes=2),
             completed_at=now,
         )
@@ -589,6 +671,8 @@ class ProjectService:
                 category=category.value,
                 title=title,
                 description=description,
+                source="STATIC_ANALYZER",
+                confidence=0.7,
             )
 
         project.last_review_at = now
@@ -600,18 +684,35 @@ class ProjectService:
             {"review_id": str(review.id), "quality_score": quality_score},
         )
         self.db.commit()
-
         created = self.reviews.get_owned(review.id, owner.id)
         assert created is not None
         return serialize_review_detail(created)
 
-    def create_dev_review(
-        self,
-        owner: User,
-        project_id: UUID,
-        payload: CreateDevReviewRequest,
-    ) -> ReviewDetailResponse:
-        return self.start_review(owner, project_id, payload)
+    def cancel_review(self, owner: User, review_id: UUID) -> ReviewDetailResponse:
+        review = self.reviews.get_owned(review_id, owner.id)
+        if review is None:
+            raise NotFoundError("Review not found.")
+        if review.status in {
+            ReviewStatus.COMPLETED.value,
+            ReviewStatus.PARTIAL.value,
+            ReviewStatus.FAILED.value,
+            ReviewStatus.CANCELLED.value,
+        }:
+            raise ValidationAppError("Review can no longer be cancelled.")
+        review.status = ReviewStatus.CANCELLED.value
+        review.progress_message = "Cancelled by user"
+        review.completed_at = datetime.now(UTC)
+        self.db.add(review)
+        self._record(
+            review.project,
+            owner,
+            ProjectActivityAction.REVIEW_CANCELLED,
+            {"review_id": str(review.id)},
+        )
+        self.db.commit()
+        refreshed = self.reviews.get_owned(review_id, owner.id)
+        assert refreshed is not None
+        return serialize_review_detail(refreshed)
 
     def store_zip_upload(
         self,
