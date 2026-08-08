@@ -15,6 +15,12 @@ const titleMap: Record<string, string> = {
   "/analytics": "Analytics",
   "/settings": "Settings",
   "/integrations": "Integrations",
+  "/organization": "Organization",
+  "/organization/members": "Members",
+  "/organization/teams": "Teams",
+  "/organization/activity": "Activity",
+  "/organization/settings": "Organization settings",
+  "/invitations/accept": "Accept invitation",
 };
 
 export default function DashboardGroupLayout({

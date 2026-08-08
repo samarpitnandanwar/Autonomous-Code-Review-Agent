@@ -1,13 +1,17 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Activity,
   BarChart3,
   Bot,
+  Building2,
   FileText,
   FolderGit2,
   LayoutDashboard,
   Plug,
   Settings,
   ShieldCheck,
+  Users,
+  UsersRound,
 } from "lucide-react";
 
 export interface NavItem {
@@ -34,10 +38,20 @@ export const mainNavigation: NavSection[] = [
     ],
   },
   {
+    title: "Organization",
+    items: [
+      { title: "Organization", href: "/organization", icon: Building2 },
+      { title: "Members", href: "/organization/members", icon: Users },
+      { title: "Teams", href: "/organization/teams", icon: UsersRound },
+      { title: "Activity", href: "/organization/activity", icon: Activity },
+    ],
+  },
+  {
     title: "Workspace",
     items: [
       { title: "Settings", href: "/settings", icon: Settings },
       { title: "Integrations", href: "/integrations", icon: Plug },
+      { title: "Org settings", href: "/organization/settings", icon: Settings },
     ],
   },
 ];

@@ -7,6 +7,7 @@ import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Separator } from "@/components/ui/separator";
 import { brand, mainNavigation } from "@/lib/navigation/config";
+import { OrganizationSwitcher } from "@/components/organization/organization-switcher";
 import { useUIStore } from "@/store/ui-store";
 import { cn } from "@/lib/utils";
 
@@ -83,6 +84,8 @@ export function Sidebar() {
             </IconButton>
           </div>
         </div>
+
+        <OrganizationSwitcher />
 
         <nav className="cg-scrollbar flex-1 overflow-y-auto px-2 py-3">
           {mainNavigation.map((section, sectionIndex) => (

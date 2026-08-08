@@ -20,6 +20,10 @@ test("navigation config exposes required destinations", () => {
     "/reports",
     "/ai-chat",
     "/analytics",
+    "/organization",
+    "/organization/members",
+    "/organization/teams",
+    "/organization/activity",
     "/settings",
     "/integrations",
   ]) {

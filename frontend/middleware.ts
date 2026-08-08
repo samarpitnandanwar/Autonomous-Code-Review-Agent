@@ -11,6 +11,8 @@ const protectedPrefixes = [
   "/analytics",
   "/settings",
   "/integrations",
+  "/organization",
+  "/invitations",
 ];
 
 const authRoutes = ["/login", "/register", "/forgot-password"];
@@ -49,6 +51,8 @@ export const config = {
     "/analytics/:path*",
     "/settings/:path*",
     "/integrations/:path*",
+    "/organization/:path*",
+    "/invitations/:path*",
     "/login",
     "/register",
     "/forgot-password",
