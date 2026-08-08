@@ -121,16 +121,36 @@ def run_review_pipeline(review_id: str) -> None:
         if _is_cancelled(db, review.id):
             return
 
-        if project.repository_provider != RepositoryProvider.UPLOAD.value:
-            raise ValidationAppError(
-                "Only uploaded ZIP projects can be reviewed in Phase 6. "
-                "GitHub/Azure DevOps cloning arrives in a later phase."
-            )
+        storage_key: str | None = None
+        if project.repository_provider == RepositoryProvider.UPLOAD.value:
+            storage_key = _latest_upload_key(project.id)
+            if not storage_key:
+                raise ValidationAppError(
+                    "No uploaded source archive found for this project. Upload a ZIP first."
+                )
+            review.source_provider = review.source_provider or "upload"
+        elif project.repository_provider == RepositoryProvider.GITHUB.value:
+            if not review.commit_sha:
+                raise ValidationAppError(
+                    "GitHub review is missing a pinned commit SHA."
+                )
+            from app.services.github_service import GitHubService
 
-        storage_key = _latest_upload_key(project.id)
-        if not storage_key:
+            github = GitHubService(db)
+            storage_key = github.download_source_for_review(
+                project.owner_id,
+                project,
+                commit_sha=review.commit_sha,
+                review_id=review.id,
+            )
+            review.source_provider = "github"
+            if project.github_owner and project.github_repo:
+                review.repository_full_name = (
+                    f"{project.github_owner}/{project.github_repo}"
+                )
+        else:
             raise ValidationAppError(
-                "No uploaded source archive found for this project. Upload a ZIP first."
+                "This project source provider cannot be reviewed yet."
             )
 
         review.source_storage_key = storage_key
@@ -158,6 +178,9 @@ def run_review_pipeline(review_id: str) -> None:
             ],
             "file_count": len(files),
         }
+        if review.commit_sha and project.repository_provider == RepositoryProvider.GITHUB.value:
+            project.last_analyzed_commit = review.commit_sha
+            db.add(project)
         db.add(review)
         db.commit()
 

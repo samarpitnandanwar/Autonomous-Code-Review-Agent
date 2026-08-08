@@ -15,6 +15,7 @@ from app.core.exceptions import (
     ValidationAppError,
 )
 from app.core.logging import get_logger
+from app.services.github_client import GitHubAPIError
 
 logger = get_logger(__name__)
 
@@ -67,6 +68,19 @@ def register_exception_handlers(app: FastAPI) -> None:
     ) -> JSONResponse:
         return JSONResponse(
             status_code=404,
+            content={"detail": exc.message, "code": exc.code},
+        )
+
+    @app.exception_handler(GitHubAPIError)
+    async def github_api_error_handler(
+        _request: Request,
+        exc: GitHubAPIError,
+    ) -> JSONResponse:
+        status = getattr(exc, "status_code", 400) or 400
+        if status < 400 or status > 599:
+            status = 400
+        return JSONResponse(
+            status_code=status,
             content={"detail": exc.message, "code": exc.code},
         )
 

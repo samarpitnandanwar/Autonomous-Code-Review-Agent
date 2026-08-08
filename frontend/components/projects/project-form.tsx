@@ -169,16 +169,18 @@ export function ProjectForm({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">None (connect later)</SelectItem>
-            <SelectItem value="github">GitHub (coming soon)</SelectItem>
+            <SelectItem value="github">GitHub</SelectItem>
             <SelectItem value="azure_devops">
               Azure DevOps (coming soon)
             </SelectItem>
-            <SelectItem value="upload">ZIP Upload (foundation)</SelectItem>
+            <SelectItem value="upload">ZIP Upload</SelectItem>
           </SelectContent>
         </Select>
         <p className="text-xs text-muted">
-          OAuth and API connections arrive in later phases. You can create the
-          project now.
+          Prefer{" "}
+          <span className="text-text">Create Project → GitHub</span> to select a
+          repository after connecting your account. Manual GitHub URLs are
+          optional.
         </p>
       </div>
 

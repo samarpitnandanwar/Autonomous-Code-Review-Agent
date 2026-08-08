@@ -1,8 +1,12 @@
-import { EmptyState } from "@/components/ui/empty-state";
-import { Plug } from "lucide-react";
-import { typography } from "@/lib/constants/design-tokens";
+"use client";
 
-export const metadata = { title: "Integrations" };
+import { Suspense } from "react";
+import { Plug } from "lucide-react";
+
+import { GitHubIntegrationPanel } from "@/components/github/github-integration-panel";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { typography } from "@/lib/constants/design-tokens";
 
 export default function IntegrationsPage() {
   return (
@@ -10,14 +14,27 @@ export default function IntegrationsPage() {
       <div>
         <h1 className={typography.pageTitle}>Integrations</h1>
         <p className="mt-1 text-sm text-muted">
-          GitHub and Azure DevOps providers are reserved for later phases.
+          Connect source providers to create projects and start reviews.
         </p>
       </div>
-      <EmptyState
-        icon={Plug}
-        title="No integrations connected"
-        description="Provider interfaces will appear here without changing the monorepo architecture."
-      />
+
+      <Suspense fallback={<Skeleton className="h-48 w-full" />}>
+        <GitHubIntegrationPanel />
+      </Suspense>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Plug className="size-5" />
+            Azure DevOps
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted">
+            Azure DevOps integration is reserved for a later phase.
+          </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

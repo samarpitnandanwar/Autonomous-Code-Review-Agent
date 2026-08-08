@@ -1,12 +1,18 @@
-"""Repository provider abstractions for future GitHub/Azure/upload integrations."""
+"""Repository provider abstractions for GitHub/Azure/upload integrations."""
 
 from __future__ import annotations
 
 import abc
+import re
 from dataclasses import dataclass
 
 from app.core.exceptions import ValidationAppError
 from app.models.enums import RepositoryProvider
+
+_GITHUB_URL_RE = re.compile(
+    r"^(https://github\.com/|github\.com/)(?P<owner>[A-Za-z0-9_.-]+)/(?P<repo>[A-Za-z0-9_.-]+?)(?:\.git)?/?$",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -17,7 +23,7 @@ class RepositoryRef:
 
 
 class BaseRepositoryProvider(abc.ABC):
-    """Future-facing interface. Phase 5 only validates and describes capability."""
+    """Provider interface used for validation and connection status labels."""
 
     provider: RepositoryProvider
 
@@ -42,14 +48,29 @@ class NoneRepositoryProvider(BaseRepositoryProvider):
 
 
 class GitHubRepositoryProvider(BaseRepositoryProvider):
+    """GitHub provider — OAuth + API source download (Phase 10)."""
+
     provider = RepositoryProvider.GITHUB
 
     def validate_ref(self, ref: RepositoryRef) -> None:
-        # OAuth / API cloning arrives in later phases.
+        if not ref.url:
+            # Projects created via GitHub picker store metadata separately.
+            return None
+        cleaned = ref.url.strip()
+        if not _GITHUB_URL_RE.match(cleaned):
+            raise ValidationAppError(
+                "GitHub repository URL must look like https://github.com/owner/repo."
+            )
         return None
 
     def connection_status(self) -> str:
-        return "Coming soon — connect later"
+        return "Connect GitHub to select a repository"
+
+    def parse_owner_repo(self, url: str) -> tuple[str, str]:
+        match = _GITHUB_URL_RE.match(url.strip())
+        if not match:
+            raise ValidationAppError("Invalid GitHub repository URL.")
+        return match.group("owner"), match.group("repo")
 
 
 class AzureDevOpsRepositoryProvider(BaseRepositoryProvider):

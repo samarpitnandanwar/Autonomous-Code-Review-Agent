@@ -167,6 +167,10 @@ class ProjectResponse(BaseModel):
     default_severity: FindingSeverity
     enabled_categories: list[str]
     provider_status: str
+    github_owner: str | None = None
+    github_repo: str | None = None
+    github_repo_id: str | None = None
+    last_analyzed_commit: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -209,6 +213,9 @@ class ReviewResponse(BaseModel):
     project_name: str
     status: ReviewStatus
     branch: str
+    commit_sha: str | None = None
+    source_provider: str | None = None
+    repository_full_name: str | None = None
     quality_score: float | None
     security_score: float | None = None
     reliability_score: float | None = None

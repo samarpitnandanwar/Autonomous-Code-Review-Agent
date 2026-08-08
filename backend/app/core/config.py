@@ -69,6 +69,19 @@ class Settings(BaseSettings):
     chat_rate_limit_per_minute: int = 20
     chat_ai_timeout_seconds: int = 90
 
+    # Phase 10 GitHub OAuth (user authorization; secrets never exposed to frontend)
+    github_client_id: str = ""
+    github_client_secret: str = ""
+    github_redirect_uri: str = "http://localhost:8000/api/v1/github/callback"
+    github_api_base_url: str = "https://api.github.com"
+    github_authorize_url: str = "https://github.com/login/oauth/authorize"
+    github_token_url: str = "https://github.com/login/oauth/access_token"
+    github_oauth_scopes: str = "read:user,repo"
+    github_api_timeout_seconds: int = 30
+    max_github_source_mb: int = 50
+    # Fernet key for encrypting OAuth tokens at rest (url-safe base64 32-byte key)
+    token_encryption_key: str = ""
+
     @property
     def cors_origin_list(self) -> list[str]:
         origins = [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

@@ -35,6 +35,9 @@ class Review(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         index=True,
     )
     branch: Mapped[str] = mapped_column(String(200), nullable=False, default="main")
+    commit_sha: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    source_provider: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    repository_full_name: Mapped[str | None] = mapped_column(String(400), nullable=True)
     quality_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     security_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     reliability_score: Mapped[float | None] = mapped_column(Float, nullable=True)

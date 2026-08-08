@@ -46,6 +46,7 @@ import { typography } from "@/lib/constants/design-tokens";
 import { formatRelativeTime } from "@/lib/utils";
 import { ApiError } from "@/lib/api/config";
 import { useAuth } from "@/hooks/use-auth";
+import { githubService } from "@/services/github";
 import { projectService } from "@/services/projects";
 import type {
   Project,
@@ -88,6 +89,7 @@ export function ProjectDetailView() {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([
     ...REVIEW_CATEGORIES,
   ]);
@@ -117,6 +119,23 @@ export function ProjectDetailView() {
       );
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function refreshGitHub() {
+    setRefreshing(true);
+    try {
+      const updated = await githubService.refreshProject(params.projectId);
+      setProject(updated);
+      toast.success("Repository metadata refreshed.");
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Unable to refresh GitHub repository.",
+      );
+    } finally {
+      setRefreshing(false);
     }
   }
 
@@ -243,9 +262,37 @@ export function ProjectDetailView() {
             <span className="font-mono">{project.default_branch}</span>
             <span>·</span>
             <span>{project.provider_status}</span>
+            {project.last_analyzed_commit ? (
+              <>
+                <span>·</span>
+                <span className="font-mono">
+                  Last commit {project.last_analyzed_commit.slice(0, 7)}
+                </span>
+              </>
+            ) : null}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {project.repository_provider === "github" && project.repository_url ? (
+            <Button asChild variant="outline">
+              <a
+                href={project.repository_url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open GitHub
+              </a>
+            </Button>
+          ) : null}
+          {project.repository_provider === "github" ? (
+            <Button
+              variant="outline"
+              onClick={() => void refreshGitHub()}
+              disabled={refreshing}
+            >
+              {refreshing ? "Refreshing…" : "Refresh Repository"}
+            </Button>
+          ) : null}
           <Button variant="outline" onClick={() => setEditOpen(true)}>
             Edit
           </Button>
@@ -491,7 +538,7 @@ export function ProjectDetailView() {
         open={reviewOpen}
         onOpenChange={setReviewOpen}
         title="Start review"
-        description="Configure categories for this review. Analysis runs asynchronously via the review worker. GitHub/Azure cloning arrives later — upload ZIP projects are supported now."
+        description="Configure categories for this review. Analysis runs asynchronously via the review worker. GitHub projects pin a commit SHA before download; ZIP upload projects use the latest archive."
       >
         <div className="space-y-4">
           <div className="space-y-2">

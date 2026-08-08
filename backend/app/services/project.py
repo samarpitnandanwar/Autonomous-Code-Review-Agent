@@ -123,6 +123,10 @@ def serialize_project(project: Project) -> ProjectResponse:
     if isinstance(categories, str):
         categories = list(DEFAULT_REVIEW_CATEGORIES)
 
+    provider_status = provider_impl.connection_status()
+    if provider == RepositoryProvider.GITHUB and project.github_owner and project.github_repo:
+        provider_status = f"GitHub · {project.github_owner}/{project.github_repo}"
+
     return ProjectResponse(
         id=project.id,
         name=project.name,
@@ -142,7 +146,11 @@ def serialize_project(project: Project) -> ProjectResponse:
         archived_at=project.archived_at,
         default_severity=FindingSeverity(project.default_severity),
         enabled_categories=list(categories),
-        provider_status=provider_impl.connection_status(),
+        provider_status=provider_status,
+        github_owner=project.github_owner,
+        github_repo=project.github_repo,
+        github_repo_id=project.github_repo_id,
+        last_analyzed_commit=project.last_analyzed_commit,
         created_at=project.created_at,
         updated_at=project.updated_at,
     )
@@ -155,6 +163,9 @@ def serialize_review(review: Review) -> ReviewResponse:
         project_name=review.project.name if review.project else "Unknown",
         status=ReviewStatus(review.status),
         branch=review.branch,
+        commit_sha=review.commit_sha,
+        source_provider=review.source_provider,
+        repository_full_name=review.repository_full_name,
         quality_score=review.quality_score,
         security_score=review.security_score,
         reliability_score=review.reliability_score,
@@ -576,25 +587,61 @@ class ProjectService:
         categories = payload.categories or project.enabled_categories or list(
             DEFAULT_REVIEW_CATEGORIES
         )
+        branch = (payload.branch or project.default_branch).strip() or project.default_branch
+        commit_sha: str | None = None
+        source_provider: str | None = None
+        repository_full_name: str | None = None
+
+        if project.repository_provider == RepositoryProvider.GITHUB.value:
+            from app.models.enums import ReviewSourceProvider
+            from app.services.github_service import GitHubService
+
+            github = GitHubService(self.db)
+            commit_sha = github.resolve_commit(owner, project, branch)
+            source_provider = ReviewSourceProvider.GITHUB.value
+            if project.github_owner and project.github_repo:
+                repository_full_name = f"{project.github_owner}/{project.github_repo}"
+        elif project.repository_provider == RepositoryProvider.UPLOAD.value:
+            from app.models.enums import ReviewSourceProvider
+
+            source_provider = ReviewSourceProvider.UPLOAD.value
+
         review = self.reviews.create(
             project_id=project.id,
             status=ReviewStatus.QUEUED.value,
-            branch=(payload.branch or project.default_branch).strip()
-            or project.default_branch,
+            branch=branch,
             selected_categories=list(categories),
             progress_message="Queued for analysis",
             ai_analysis_available=True,
+            commit_sha=commit_sha,
+            source_provider=source_provider,
+            repository_full_name=repository_full_name,
         )
+        activity_meta = {
+            "categories": categories,
+            "branch": review.branch,
+            "review_id": str(review.id),
+        }
+        if commit_sha:
+            activity_meta["commit_sha"] = commit_sha
         self._record(
             project,
             owner,
             ProjectActivityAction.REVIEW_STARTED,
-            {
-                "categories": categories,
-                "branch": review.branch,
-                "review_id": str(review.id),
-            },
+            activity_meta,
         )
+        if source_provider == "github":
+            self._record(
+                project,
+                owner,
+                ProjectActivityAction.GITHUB_REVIEW_STARTED,
+                {
+                    "review_id": str(review.id),
+                    "branch": review.branch,
+                    "commit_sha": commit_sha,
+                    "repository": repository_full_name,
+                },
+            )
         self.db.commit()
 
         settings = get_settings()

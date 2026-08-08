@@ -293,7 +293,24 @@ export function ReviewDetailView() {
             />
           </div>
           <p className="text-sm text-muted">
+            {review.repository_full_name ? (
+              <>
+                <span className="font-mono text-text">
+                  {review.repository_full_name}
+                </span>
+                {" · "}
+              </>
+            ) : null}
             Branch <span className="font-mono text-text">{review.branch}</span>
+            {review.commit_sha ? (
+              <>
+                {" · "}
+                Commit{" "}
+                <span className="font-mono text-text">
+                  {review.commit_sha.slice(0, 7)}
+                </span>
+              </>
+            ) : null}
             {" · "}
             Created {formatRelativeTime(review.created_at)}
             {" · "}

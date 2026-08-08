@@ -3,6 +3,7 @@
 from app.models.auth_session import AuthSession
 from app.models.chat_conversation import ChatConversation
 from app.models.chat_message import ChatMessage
+from app.models.github_connection import GitHubConnection
 from app.models.project import Project
 from app.models.project_activity import ProjectActivity
 from app.models.review import Review
@@ -13,6 +14,7 @@ __all__ = [
     "AuthSession",
     "ChatConversation",
     "ChatMessage",
+    "GitHubConnection",
     "Project",
     "ProjectActivity",
     "Review",

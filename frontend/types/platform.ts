@@ -30,7 +30,11 @@ export type ProjectActivityAction =
   | "REVIEW_STARTED"
   | "REVIEW_COMPLETED"
   | "REVIEW_FAILED"
-  | "REVIEW_CANCELLED";
+  | "REVIEW_CANCELLED"
+  | "GITHUB_CONNECTED"
+  | "GITHUB_DISCONNECTED"
+  | "GITHUB_REPOSITORY_ATTACHED"
+  | "GITHUB_REVIEW_STARTED";
 
 export const REVIEW_CATEGORIES = [
   "Bug",
@@ -62,6 +66,10 @@ export interface Project {
   default_severity: FindingSeverity;
   enabled_categories: string[];
   provider_status: string;
+  github_owner?: string | null;
+  github_repo?: string | null;
+  github_repo_id?: string | null;
+  last_analyzed_commit?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -122,6 +130,9 @@ export interface Review {
   project_name: string;
   status: ReviewStatus;
   branch: string;
+  commit_sha?: string | null;
+  source_provider?: string | null;
+  repository_full_name?: string | null;
   quality_score: number | null;
   security_score?: number | null;
   reliability_score?: number | null;

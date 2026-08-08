@@ -13,6 +13,7 @@ from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
     from app.models.auth_session import AuthSession
+    from app.models.github_connection import GitHubConnection
     from app.models.project import Project
 
 
@@ -37,6 +38,12 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         "Project",
         back_populates="owner",
         cascade="all, delete-orphan",
+    )
+    github_connection: Mapped[GitHubConnection | None] = relationship(
+        "GitHubConnection",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        uselist=False,
     )
 
     @property

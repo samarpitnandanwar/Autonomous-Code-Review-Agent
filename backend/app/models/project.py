@@ -39,6 +39,10 @@ class Project(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     default_branch: Mapped[str] = mapped_column(String(200), nullable=False, default="main")
     primary_language: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    github_owner: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    github_repo: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    github_repo_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    last_analyzed_commit: Mapped[str | None] = mapped_column(String(64), nullable=True)
     owner_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FolderGit2, Plus, Search } from "lucide-react";
 
+import { GitHubProjectWizard } from "@/components/github/github-project-wizard";
 import {
   ProjectForm,
   formValuesToCreateInput,
@@ -22,11 +23,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { typography } from "@/lib/constants/design-tokens";
 import { ApiError } from "@/lib/api/config";
 import { useAuth } from "@/hooks/use-auth";
+import { githubService } from "@/services/github";
 import { projectService } from "@/services/projects";
+import type { GitHubConnection } from "@/types/github";
 import type { Project } from "@/types/platform";
 
 export function ProjectsView() {
@@ -44,6 +48,7 @@ export function ProjectsView() {
   const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [connection, setConnection] = useState<GitHubConnection | null>(null);
 
   async function load(overrides?: {
     search?: string;
@@ -95,6 +100,22 @@ export function ProjectsView() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isInitialized, isAuthenticated, status, provider, sortBy]);
+
+  useEffect(() => {
+    if (!(isInitialized && isAuthenticated && modalOpen)) return;
+    let cancelled = false;
+    void githubService
+      .getConnection()
+      .then((data) => {
+        if (!cancelled) setConnection(data);
+      })
+      .catch(() => {
+        if (!cancelled) setConnection(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isInitialized, isAuthenticated, modalOpen]);
 
   async function onCreate(values: ProjectFormValues) {
     setSubmitting(true);
@@ -246,14 +267,31 @@ export function ProjectsView() {
         open={modalOpen}
         onOpenChange={setModalOpen}
         title="Create project"
-        description="Providers can be connected later. A repository connection is not required to create a project."
+        description="Use GitHub to pick a repository, or create a manual/ZIP project."
       >
-        <ProjectForm
-          submitting={submitting}
-          submitLabel="Create project"
-          onCancel={() => setModalOpen(false)}
-          onSubmit={onCreate}
-        />
+        <Tabs defaultValue="github">
+          <TabsList>
+            <TabsTrigger value="github">
+              <FolderGit2 className="size-4" />
+              GitHub
+            </TabsTrigger>
+            <TabsTrigger value="manual">Manual / ZIP</TabsTrigger>
+          </TabsList>
+          <TabsContent value="github" className="mt-4">
+            <GitHubProjectWizard
+              connection={connection}
+              onCancel={() => setModalOpen(false)}
+            />
+          </TabsContent>
+          <TabsContent value="manual" className="mt-4">
+            <ProjectForm
+              submitting={submitting}
+              submitLabel="Create project"
+              onCancel={() => setModalOpen(false)}
+              onSubmit={onCreate}
+            />
+          </TabsContent>
+        </Tabs>
       </Modal>
     </div>
   );
