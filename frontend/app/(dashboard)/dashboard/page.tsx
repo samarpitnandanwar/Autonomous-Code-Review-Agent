@@ -1,3 +1,22 @@
+import { DashboardGreeting } from "@/components/dashboard/dashboard-greeting";
+import { DashboardClientControls } from "@/components/dashboard/dashboard-client-controls";
+import { MetricCard } from "@/components/dashboard/metric-card";
+import { ProjectCard } from "@/components/projects/project-card";
+import { FindingList } from "@/components/reviews/finding-list";
+import { QualityTrendChart } from "@/components/charts/quality-trend-chart";
+import { ReviewActivityChart } from "@/components/charts/review-activity-chart";
+import { IssueDistributionChart } from "@/components/charts/issue-distribution-chart";
+import { LanguageDistributionChart } from "@/components/charts/language-distribution-chart";
+import { CodeBlock } from "@/components/code/code-block";
+import { RecentReviewsTable } from "@/components/dashboard/recent-reviews-table";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { typography } from "@/lib/constants/design-tokens";
+import { formatRelativeTime } from "@/lib/utils";
 import {
   mockActivity,
   mockCodeSample,
@@ -10,24 +29,6 @@ import {
   mockReviewActivity,
   mockReviews,
 } from "@/lib/mock-data";
-import { MetricCard } from "@/components/dashboard/metric-card";
-import { ProjectCard } from "@/components/projects/project-card";
-import { FindingList } from "@/components/reviews/finding-list";
-import { QualityTrendChart } from "@/components/charts/quality-trend-chart";
-import { ReviewActivityChart } from "@/components/charts/review-activity-chart";
-import { IssueDistributionChart } from "@/components/charts/issue-distribution-chart";
-import { LanguageDistributionChart } from "@/components/charts/language-distribution-chart";
-import { CodeBlock } from "@/components/code/code-block";
-import { RecentReviewsTable } from "@/components/dashboard/recent-reviews-table";
-import { DashboardClientControls } from "@/components/dashboard/dashboard-client-controls";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { typography } from "@/lib/constants/design-tokens";
-import { formatRelativeTime } from "@/lib/utils";
 
 export const metadata = {
   title: "Dashboard",
@@ -37,12 +38,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-2">
-          <h1 className={typography.pageTitle}>Good morning, Developer</h1>
-          <p className="max-w-2xl text-sm text-muted sm:text-base">
-            Here&apos;s what&apos;s happening across your projects.
-          </p>
-        </div>
+        <DashboardGreeting />
         <DashboardClientControls />
       </header>
 

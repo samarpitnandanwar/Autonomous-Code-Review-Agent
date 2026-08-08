@@ -28,12 +28,17 @@ export default async function HomePage() {
               <p className="text-sm font-semibold tracking-wide text-text">
                 {brand.name}
               </p>
-              <p className="text-xs text-muted">Phase 2 · Design system</p>
+              <p className="text-xs text-muted">Phase 3 · Authentication</p>
             </div>
           </div>
-          <Button asChild>
-            <Link href="/dashboard">Open platform</Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="outline">
+              <Link href="/login">Sign in</Link>
+            </Button>
+            <Button asChild>
+              <Link href="/register">Create account</Link>
+            </Button>
+          </div>
         </div>
       </header>
 
@@ -52,10 +57,13 @@ export default async function HomePage() {
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild>
-              <Link href="/dashboard">View dashboard</Link>
+              <Link href="/login">Sign in</Link>
             </Button>
             <Button asChild variant="outline">
-              <Link href="/api/health">Health API</Link>
+              <Link href="/register">Create account</Link>
+            </Button>
+            <Button asChild variant="ghost">
+              <Link href="/dashboard">Open platform</Link>
             </Button>
           </div>
         </section>

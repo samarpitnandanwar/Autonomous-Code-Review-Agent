@@ -5,8 +5,13 @@ from collections.abc import AsyncIterator
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
-from app.api.routes import health
+from app.api.errors import register_exception_handlers
+from app.api.routes import auth, health
+from app.api.routes.auth import limiter
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
 from app.middleware.request_id import RequestIdMiddleware
@@ -35,6 +40,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+register_exception_handlers(app)
+
+app.add_middleware(SlowAPIMiddleware)
 app.add_middleware(RequestIdMiddleware)
 app.add_middleware(
     CORSMiddleware,
@@ -46,6 +56,7 @@ app.add_middleware(
 
 app.include_router(health.router)
 app.include_router(health.router, prefix=settings.api_prefix)
+app.include_router(auth.router, prefix=settings.api_prefix)
 
 
 @app.get("/")

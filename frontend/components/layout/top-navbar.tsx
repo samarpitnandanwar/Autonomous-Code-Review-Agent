@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   Bell,
   LogOut,
@@ -27,6 +28,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { SearchInput } from "@/components/ui/search-input";
+import { toast } from "@/components/ui/toast";
+import { useAuth } from "@/hooks/use-auth";
 import { useUIStore } from "@/store/ui-store";
 
 export interface TopNavbarProps {
@@ -34,6 +37,8 @@ export interface TopNavbarProps {
 }
 
 export function TopNavbar({ breadcrumbs = [] }: TopNavbarProps) {
+  const router = useRouter();
+  const { user, logout } = useAuth();
   const { setMobileSidebarOpen, commandMenuOpen, setCommandMenuOpen } =
     useUIStore();
   const { resolvedTheme, setTheme } = useTheme();
@@ -48,6 +53,20 @@ export function TopNavbar({ breadcrumbs = [] }: TopNavbarProps) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [setCommandMenuOpen]);
+
+  const displayName = user
+    ? `${user.first_name} ${user.last_name}`.trim()
+    : "Developer";
+  const initials = user
+    ? `${user.first_name.charAt(0)}${user.last_name.charAt(0)}`.toUpperCase()
+    : "DV";
+
+  async function handleLogout() {
+    await logout();
+    toast.success("Signed out");
+    router.replace("/login");
+    router.refresh();
+  }
 
   return (
     <>
@@ -118,19 +137,19 @@ export function TopNavbar({ breadcrumbs = [] }: TopNavbarProps) {
                 aria-label="User menu"
               >
                 <Avatar className="size-8">
-                  <AvatarFallback>DV</AvatarFallback>
+                  <AvatarFallback>{initials}</AvatarFallback>
                 </Avatar>
                 <span className="hidden text-sm text-text sm:inline">
-                  Developer
+                  {displayName}
                 </span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel>
                 <div className="flex flex-col">
-                  <span className="text-sm text-text">Developer</span>
+                  <span className="text-sm text-text">{displayName}</span>
                   <span className="text-xs font-normal text-muted">
-                    developer@codeguardian.ai
+                    {user?.email ?? "developer@codeguardian.ai"}
                   </span>
                 </div>
               </DropdownMenuLabel>
@@ -139,12 +158,12 @@ export function TopNavbar({ breadcrumbs = [] }: TopNavbarProps) {
                 <UserRound className="size-4" />
                 Profile
               </DropdownMenuItem>
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push("/settings")}>
                 <Settings className="size-4" />
                 Settings
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={() => void handleLogout()}>
                 <LogOut className="size-4" />
                 Sign out
               </DropdownMenuItem>
