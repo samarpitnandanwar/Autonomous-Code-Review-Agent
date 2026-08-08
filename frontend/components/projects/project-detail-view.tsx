@@ -250,6 +250,11 @@ export function ProjectDetailView() {
             Edit
           </Button>
           <Button asChild variant="outline">
+            <Link href={`/projects/${project.id}/analytics`}>
+              Analytics
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
             <Link href={`/projects/${project.id}/settings`}>
               <Settings2 className="size-4" />
               Settings

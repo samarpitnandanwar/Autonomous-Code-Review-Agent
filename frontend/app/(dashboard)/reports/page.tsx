@@ -1,23 +1,21 @@
-import { EmptyState } from "@/components/ui/empty-state";
-import { FileText } from "lucide-react";
-import { typography } from "@/lib/constants/design-tokens";
+import { Suspense } from "react";
 
-export const metadata = { title: "Reports" };
+import { ReportsView } from "@/components/reports/reports-view";
+import { Skeleton } from "@/components/ui/skeleton";
+
+export const metadata = { title: "Reports & Analytics" };
 
 export default function ReportsPage() {
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className={typography.pageTitle}>Reports</h1>
-        <p className="mt-1 text-sm text-muted">
-          Downloadable HTML, PDF, and JSON reports arrive in Phase 9.
-        </p>
-      </div>
-      <EmptyState
-        icon={FileText}
-        title="No reports generated"
-        description="Run a review to produce executive summaries and detailed findings."
-      />
-    </div>
+    <Suspense
+      fallback={
+        <div className="space-y-4">
+          <Skeleton className="h-8 w-72" />
+          <Skeleton className="h-72 w-full" />
+        </div>
+      }
+    >
+      <ReportsView />
+    </Suspense>
   );
 }
