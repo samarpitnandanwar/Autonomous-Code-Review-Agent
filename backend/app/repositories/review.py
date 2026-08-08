@@ -171,7 +171,9 @@ class ReviewRepository:
             .join(Project, Project.id == Review.project_id)
             .where(
                 Project.owner_id == owner_id,
-                Review.status == ReviewStatus.COMPLETED.value,
+                Review.status.in_(
+                    [ReviewStatus.COMPLETED.value, ReviewStatus.PARTIAL.value]
+                ),
             )
             .group_by(ReviewFinding.category)
             .order_by(func.count(ReviewFinding.id).desc())
