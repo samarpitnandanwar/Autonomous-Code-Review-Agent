@@ -59,3 +59,22 @@ class AuthSessionRepository:
         result = self.db.execute(stmt)
         self.db.flush()
         return result.rowcount or 0
+
+    def list_active_for_user(self, user_id: UUID) -> list[AuthSession]:
+        stmt = (
+            select(AuthSession)
+            .where(
+                AuthSession.user_id == user_id,
+                AuthSession.revoked_at.is_(None),
+                AuthSession.expires_at > datetime.now(UTC),
+            )
+            .order_by(AuthSession.created_at.desc())
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def get_for_user(self, session_id: UUID, user_id: UUID) -> AuthSession | None:
+        stmt = select(AuthSession).where(
+            AuthSession.id == session_id,
+            AuthSession.user_id == user_id,
+        )
+        return self.db.scalar(stmt)

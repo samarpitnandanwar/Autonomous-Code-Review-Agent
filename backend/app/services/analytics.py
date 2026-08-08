@@ -15,6 +15,7 @@ from app.models.review import Review
 from app.models.review_finding import ReviewFinding
 from app.models.user import User
 from app.repositories.project import ProjectRepository
+from app.services.authorization import AuthorizationService
 from app.schemas.analytics import (
     FindingTrendPoint,
     HealthTrendPoint,
@@ -93,6 +94,7 @@ class AnalyticsService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.projects = ProjectRepository(db)
+        self.authz = AuthorizationService(db)
 
     def _owned_project(self, owner: User, project_id: UUID | None) -> Project | None:
         if project_id is None:
@@ -114,7 +116,7 @@ class AnalyticsService:
     ) -> list:
         stamp = Review.created_at if use_created else Review.completed_at
         filters = [
-            Project.owner_id == owner_id,
+            self.authz.accessible_project_filter(owner_id),
             stamp.is_not(None),
             stamp >= start,
             stamp <= end,
@@ -266,7 +268,7 @@ class AnalyticsService:
             )
         )
 
-        project_filters = [Project.owner_id == owner.id]
+        project_filters = [self.authz.accessible_project_filter(owner.id)]
         if project_id is not None:
             project_filters.append(Project.id == project_id)
         projects_count = self.db.scalar(
@@ -332,7 +334,7 @@ class AnalyticsService:
         project_id: UUID | None,
     ) -> list[ReviewActivityPoint]:
         filters = [
-            Project.owner_id == owner.id,
+            self.authz.accessible_project_filter(owner.id),
             Review.created_at >= start_dt,
             Review.created_at <= end_dt,
         ]
@@ -463,7 +465,7 @@ class AnalyticsService:
         project_id: UUID | None,
     ) -> list[NamedCount]:
         filters = [
-            Project.owner_id == owner.id,
+            self.authz.accessible_project_filter(owner.id),
             Review.status.in_(list(COMPLETED_STATUSES)),
             Review.completed_at.is_not(None),
             Review.completed_at >= start_dt,
@@ -540,7 +542,7 @@ class AnalyticsService:
         project_id: UUID | None,
     ) -> SecurityAnalytics:
         filters = [
-            Project.owner_id == owner.id,
+            self.authz.accessible_project_filter(owner.id),
             Review.status.in_(list(COMPLETED_STATUSES)),
             Review.completed_at.is_not(None),
             Review.completed_at >= start_dt,
@@ -621,7 +623,7 @@ class AnalyticsService:
         project_id: UUID | None,
     ) -> SourceContribution:
         filters = [
-            Project.owner_id == owner.id,
+            self.authz.accessible_project_filter(owner.id),
             Review.status.in_(list(COMPLETED_STATUSES)),
             Review.completed_at.is_not(None),
             Review.completed_at >= start_dt,
@@ -672,7 +674,7 @@ class AnalyticsService:
     ) -> list[ProjectComparisonItem]:
         stmt = (
             select(Project)
-            .where(Project.owner_id == owner.id)
+            .where(self.authz.accessible_project_filter(owner.id))
             .options(selectinload(Project.reviews).selectinload(Review.findings))
             .order_by(Project.name.asc())
         )
@@ -791,7 +793,7 @@ class AnalyticsService:
         limit: int = 10,
     ) -> list[RecentReviewItem]:
         filters = [
-            Project.owner_id == owner.id,
+            self.authz.accessible_project_filter(owner.id),
             Review.created_at >= start_dt,
             Review.created_at <= end_dt,
         ]

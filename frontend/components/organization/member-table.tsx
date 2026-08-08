@@ -5,7 +5,6 @@ import { Trash2, UserCog } from "lucide-react";
 
 import { MemberRoleSelector } from "@/components/organization/member-role-selector";
 import { RoleBadge } from "@/components/organization/role-badge";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { Modal } from "@/components/ui/modal";

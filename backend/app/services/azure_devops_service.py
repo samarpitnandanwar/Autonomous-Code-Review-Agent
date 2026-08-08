@@ -16,6 +16,7 @@ from app.models.enums import (
     DEFAULT_REVIEW_CATEGORIES,
     ProjectActivityAction,
     ProjectLifecycleStatus,
+    ProjectVisibility,
     RepositoryProvider,
 )
 from app.models.project import Project
@@ -37,6 +38,7 @@ from app.schemas.azure_devops import (
     ExistingAzureProjectHint,
 )
 from app.schemas.project import ProjectResponse
+from app.services.organization import OrganizationService
 from app.services.azure_devops_client import AzureDevOpsClient, AzureRepositoryInfo
 from app.services.azure_devops_oauth import (
     build_authorize_url,
@@ -297,6 +299,7 @@ class AzureDevOpsService:
         branch = (payload.default_branch or repo.default_branch).strip() or repo.default_branch
         client.get_branch(payload.organization, payload.azure_project, repo.id, branch)
 
+        personal_org = OrganizationService(self.db).ensure_personal_organization(user)
         project = Project(
             name=payload.name,
             description=payload.description,
@@ -305,6 +308,8 @@ class AzureDevOpsService:
             default_branch=branch,
             primary_language=payload.primary_language,
             owner_id=user.id,
+            organization_id=personal_org.id,
+            visibility=ProjectVisibility.PRIVATE.value,
             status=ProjectLifecycleStatus.ACTIVE.value,
             enabled_categories=list(DEFAULT_REVIEW_CATEGORIES),
             azure_organization=payload.organization,

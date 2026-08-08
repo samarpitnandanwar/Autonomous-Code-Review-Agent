@@ -17,6 +17,7 @@ from app.api.routes import (
     dashboard,
     github,
     health,
+    organizations,
     projects,
     reports,
     reviews,
@@ -68,6 +69,7 @@ app.include_router(health.router)
 app.include_router(health.router, prefix=settings.api_prefix)
 app.include_router(auth.router, prefix=settings.api_prefix)
 app.include_router(dashboard.router, prefix=settings.api_prefix)
+app.include_router(organizations.router, prefix=settings.api_prefix)
 app.include_router(projects.router, prefix=settings.api_prefix)
 app.include_router(reviews.router, prefix=settings.api_prefix)
 app.include_router(chat.router, prefix=settings.api_prefix)

@@ -50,6 +50,13 @@ from app.models.user import User as UserModel
 from app.services.azure_devops_oauth import create_oauth_state, parse_oauth_state
 
 
+def _personal_org(db, user):
+    from app.services.organization import OrganizationService
+    org = OrganizationService(db).ensure_personal_organization(user)
+    db.commit()
+    return org
+
+
 def _ensure_test_database() -> None:
     admin_url = "postgresql+psycopg2://codeguardian:codeguardian@localhost:5432/postgres"
     admin_engine = create_engine(admin_url, isolation_level="AUTOCOMMIT")
@@ -477,6 +484,8 @@ def test_commit_pinning_and_review(client: TestClient, db: Session) -> None:
         repository_provider="azure_devops",
         default_branch="main",
         owner_id=user.id,
+        organization_id=_personal_org(db, user).id,
+        visibility="PRIVATE",
         azure_organization="contoso",
         azure_project="WebApp",
         azure_project_id="p1",
@@ -537,6 +546,8 @@ def test_source_size_limit(client: TestClient, db: Session) -> None:
         repository_provider="azure_devops",
         default_branch="main",
         owner_id=user.id,
+        organization_id=_personal_org(db, user).id,
+        visibility="PRIVATE",
         azure_organization="contoso",
         azure_project="WebApp",
         azure_repository_id="repo-huge",
@@ -578,6 +589,8 @@ def test_disconnect_keeps_projects(client: TestClient, db: Session) -> None:
         repository_provider="azure_devops",
         default_branch="main",
         owner_id=user.id,
+        organization_id=_personal_org(db, user).id,
+        visibility="PRIVATE",
         azure_organization="contoso",
         azure_project="WebApp",
         azure_repository_id="repo-1",

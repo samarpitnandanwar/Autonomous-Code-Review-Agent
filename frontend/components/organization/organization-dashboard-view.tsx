@@ -53,14 +53,15 @@ export function OrganizationDashboardView() {
 
   useEffect(() => {
     if (!(isInitialized && isAuthenticated)) return;
-    if (!activeOrganizationId) {
-      setLoading(false);
-      setDashboard(null);
-      return;
-    }
     let cancelled = false;
     void Promise.resolve().then(() => {
-      if (!cancelled) void load(activeOrganizationId);
+      if (cancelled) return;
+      if (!activeOrganizationId) {
+        setLoading(false);
+        setDashboard(null);
+        return;
+      }
+      void load(activeOrganizationId);
     });
     return () => {
       cancelled = true;

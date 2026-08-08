@@ -76,7 +76,13 @@ export function ProjectAccessPanel({
   }
 
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void load();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [projectId]);
 
   async function saveVisibility(visibility: ProjectVisibility) {

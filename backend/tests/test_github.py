@@ -48,6 +48,13 @@ from app.models.user import User as UserModel
 from app.services.github_oauth import create_oauth_state, parse_oauth_state
 
 
+def _personal_org(db, user):
+    from app.services.organization import OrganizationService
+    org = OrganizationService(db).ensure_personal_organization(user)
+    db.commit()
+    return org
+
+
 def _ensure_test_database() -> None:
     admin_url = "postgresql+psycopg2://codeguardian:codeguardian@localhost:5432/postgres"
     admin_engine = create_engine(admin_url, isolation_level="AUTOCOMMIT")
@@ -396,6 +403,8 @@ def test_github_project_ownership(client: TestClient, db: Session) -> None:
         repository_provider="github",
         default_branch="main",
         owner_id=user_a.id,
+        organization_id=_personal_org(db, user_a).id,
+        visibility="PRIVATE",
         github_owner="octocat",
         github_repo="hello",
         github_repo_id="42",
@@ -438,6 +447,8 @@ def test_source_size_limit(client: TestClient, db: Session) -> None:
         repository_provider="github",
         default_branch="main",
         owner_id=user.id,
+        organization_id=_personal_org(db, user).id,
+        visibility="PRIVATE",
         github_owner="octocat",
         github_repo="huge",
         github_repo_id="99",
@@ -482,6 +493,8 @@ def test_commit_pinning_and_github_review(client: TestClient, db: Session) -> No
         repository_provider="github",
         default_branch="main",
         owner_id=user.id,
+        organization_id=_personal_org(db, user).id,
+        visibility="PRIVATE",
         github_owner="octocat",
         github_repo="hello",
         github_repo_id="7",
@@ -541,6 +554,8 @@ def test_disconnect_keeps_projects(client: TestClient, db: Session) -> None:
         repository_provider="github",
         default_branch="main",
         owner_id=user.id,
+        organization_id=_personal_org(db, user).id,
+        visibility="PRIVATE",
         github_owner="octocat",
         github_repo="hello",
         github_repo_id="7",

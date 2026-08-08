@@ -14,6 +14,7 @@ from app.models.review import Review
 from app.models.review_finding import ReviewFinding
 from app.models.user import User
 from app.repositories.project import ProjectRepository
+from app.services.authorization import AuthorizationService
 from app.repositories.review import ReviewRepository
 from app.services.review_source import ReviewSourceStorage
 
@@ -26,6 +27,7 @@ class ChatContextBuilder:
         self.settings = settings or get_settings()
         self.projects = ProjectRepository(db)
         self.reviews = ReviewRepository(db)
+        self.authz = AuthorizationService(db)
         self.source_store = ReviewSourceStorage()
 
     def resolve_owned_project(self, owner: User, project_id: UUID | None) -> Project | None:
@@ -68,7 +70,10 @@ class ChatContextBuilder:
             select(ReviewFinding)
             .join(ReviewModel, ReviewModel.id == ReviewFinding.review_id)
             .join(Project, Project.id == ReviewModel.project_id)
-            .where(ReviewFinding.id == finding_id, Project.owner_id == owner.id)
+            .where(
+                ReviewFinding.id == finding_id,
+                self.authz.accessible_project_filter(owner.id),
+            )
         )
         finding = self.db.scalar(stmt)
         if finding is None:

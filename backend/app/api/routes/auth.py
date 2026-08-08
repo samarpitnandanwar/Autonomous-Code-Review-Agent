@@ -21,6 +21,7 @@ from app.schemas.auth import (
     RegisterRequest,
     UserResponse,
 )
+from app.schemas.organization import SessionInfoResponse
 from app.services.auth import AuthService, AuthTokens
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -119,3 +120,26 @@ async def logout_all(
 @router.get("/me", response_model=UserResponse)
 async def me(current_user: User = Depends(get_current_user)) -> UserResponse:
     return UserResponse.model_validate(current_user)
+
+
+@router.get("/sessions", response_model=list[SessionInfoResponse])
+async def list_sessions(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    auth_service: AuthService = Depends(get_auth_service),
+    settings: Settings = Depends(get_settings),
+) -> list[SessionInfoResponse]:
+    refresh_token = get_refresh_token_from_request(request, settings)
+    if not refresh_token:
+        refresh_token = request.headers.get("X-Refresh-Token")
+    return auth_service.list_sessions(current_user, current_refresh_token=refresh_token)
+
+
+@router.delete("/sessions/{session_id}", response_model=MessageResponse)
+async def revoke_session(
+    session_id: str,
+    current_user: User = Depends(get_current_user),
+    auth_service: AuthService = Depends(get_auth_service),
+) -> MessageResponse:
+    auth_service.revoke_session(current_user, session_id)
+    return MessageResponse(message="Session revoked.")

@@ -46,6 +46,13 @@ from app.models.user import User as UserModel
 from app.services.analytics import resolve_date_range
 
 
+def _personal_org(db, user):
+    from app.services.organization import OrganizationService
+    org = OrganizationService(db).ensure_personal_organization(user)
+    db.commit()
+    return org
+
+
 def _ensure_test_database() -> None:
     admin_url = "postgresql+psycopg2://codeguardian:codeguardian@localhost:5432/postgres"
     admin_engine = create_engine(admin_url, isolation_level="AUTOCOMMIT")
@@ -114,6 +121,8 @@ def _seed_review_data(db: Session, owner: UserModel) -> tuple[Project, ReviewMod
     project = Project(
         name="Analytics Demo",
         owner_id=owner.id,
+        organization_id=_personal_org(db, owner).id,
+        visibility="PRIVATE",
         repository_provider="upload",
         default_branch="main",
         primary_language="Python",

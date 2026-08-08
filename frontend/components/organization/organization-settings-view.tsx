@@ -70,7 +70,13 @@ export function OrganizationSettingsView() {
 
   useEffect(() => {
     if (!(isInitialized && isAuthenticated && activeOrganizationId)) return;
-    void load(activeOrganizationId);
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void load(activeOrganizationId);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [isInitialized, isAuthenticated, activeOrganizationId]);
 
   async function handleSave() {

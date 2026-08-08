@@ -15,6 +15,11 @@ if TYPE_CHECKING:
     from app.models.auth_session import AuthSession
     from app.models.azure_devops_connection import AzureDevOpsConnection
     from app.models.github_connection import GitHubConnection
+    from app.models.organization import (
+        OrganizationMembership,
+        ProjectMember,
+        TeamMembership,
+    )
     from app.models.project import Project
 
 
@@ -38,6 +43,22 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     projects: Mapped[list[Project]] = relationship(
         "Project",
         back_populates="owner",
+        cascade="all, delete-orphan",
+    )
+    organization_memberships: Mapped[list[OrganizationMembership]] = relationship(
+        "OrganizationMembership",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        foreign_keys="OrganizationMembership.user_id",
+    )
+    team_memberships: Mapped[list[TeamMembership]] = relationship(
+        "TeamMembership",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+    project_memberships: Mapped[list[ProjectMember]] = relationship(
+        "ProjectMember",
+        back_populates="user",
         cascade="all, delete-orphan",
     )
     github_connection: Mapped[GitHubConnection | None] = relationship(

@@ -81,7 +81,13 @@ export function TeamMemberDialog({
 
   useEffect(() => {
     if (!open) return;
-    void load();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void load();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [open, organizationId, team.id]);
 
   const available = orgMembers.filter(

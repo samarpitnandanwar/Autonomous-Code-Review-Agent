@@ -11,10 +11,22 @@ from app.core.config import get_settings
 from app.db.session import Base
 from app.models import (  # noqa: F401
     AuthSession,
+    AzureDevOpsConnection,
+    ChatConversation,
+    ChatMessage,
+    GitHubConnection,
+    Organization,
+    OrganizationActivity,
+    OrganizationInvitation,
+    OrganizationMembership,
     Project,
     ProjectActivity,
+    ProjectMember,
     Review,
     ReviewFinding,
+    Team,
+    TeamMembership,
+    TeamProjectAccess,
     User,
 )
 

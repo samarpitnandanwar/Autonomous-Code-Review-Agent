@@ -14,6 +14,7 @@ from app.models.enums import (
     ProjectActivityAction,
     ProjectHealthStatus,
     ProjectLifecycleStatus,
+    ProjectVisibility,
     RepositoryProvider,
     ReviewStatus,
 )
@@ -52,6 +53,8 @@ class ProjectCreateRequest(BaseModel):
     primary_language: str | None = Field(default=None, max_length=100)
     default_severity: FindingSeverity = FindingSeverity.INFO
     enabled_categories: list[str] = Field(default_factory=lambda: list(DEFAULT_REVIEW_CATEGORIES))
+    organization_id: UUID | None = None
+    visibility: ProjectVisibility = ProjectVisibility.PRIVATE
 
     @field_validator("name", "default_branch")
     @classmethod
@@ -167,6 +170,8 @@ class ProjectResponse(BaseModel):
     default_severity: FindingSeverity
     enabled_categories: list[str]
     provider_status: str
+    organization_id: UUID
+    visibility: ProjectVisibility
     github_owner: str | None = None
     github_repo: str | None = None
     github_repo_id: str | None = None

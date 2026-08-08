@@ -18,6 +18,7 @@ from app.models.enums import (
     ProjectActivityAction,
     ProjectHealthStatus,
     ProjectLifecycleStatus,
+    ProjectVisibility,
     RepositoryProvider,
     ReviewStatus,
 )
@@ -54,6 +55,8 @@ from app.schemas.project import (
     StartReviewRequest,
     ZipUploadMetaResponse,
 )
+from app.services.authorization import AuthorizationService
+from app.services.organization import OrganizationService
 from app.services.review_source import ReviewSourceStorage, sanitize_review_relative_path
 from app.services.zip_validation import validate_zip_upload
 from app.storage import build_upload_key, get_storage_backend
@@ -156,6 +159,8 @@ def serialize_project(project: Project) -> ProjectResponse:
         default_severity=FindingSeverity(project.default_severity),
         enabled_categories=list(categories),
         provider_status=provider_status,
+        organization_id=project.organization_id,
+        visibility=ProjectVisibility(project.visibility),
         github_owner=project.github_owner,
         github_repo=project.github_repo,
         github_repo_id=project.github_repo_id,
@@ -232,6 +237,26 @@ class ProjectService:
         self.projects = ProjectRepository(db)
         self.reviews = ReviewRepository(db)
         self.activities = ProjectActivityRepository(db)
+        self.authz = AuthorizationService(db)
+        self.organizations = OrganizationService(db)
+
+    def _require_accessible(self, user: User, project_id: UUID) -> Project:
+        project = self.projects.get_accessible(project_id, user.id)
+        if project is None:
+            raise NotFoundError("Project not found.")
+        return project
+
+    def _require_manage(self, user: User, project_id: UUID) -> Project:
+        project = self._require_accessible(user, project_id)
+        if not self.authz.can_manage_project(user, project):
+            raise NotFoundError("Project not found.")
+        return project
+
+    def _require_reviewer(self, user: User, project_id: UUID) -> Project:
+        project = self._require_accessible(user, project_id)
+        if not self.authz.can_start_review(user, project):
+            raise NotFoundError("Project not found.")
+        return project
 
     def _record(
         self,
@@ -256,6 +281,16 @@ class ProjectService:
                 default_branch=payload.default_branch,
             )
         )
+        if payload.organization_id is not None:
+            if not self.authz.can_manage_organization(owner, payload.organization_id):
+                # Members cannot create org projects unless admin; owners/admins can.
+                # Also allow members? Spec: ADMIN manage projects. MEMBER access assigned.
+                # Creating projects = org admin capability.
+                raise NotFoundError("Organization not found.")
+            organization_id = payload.organization_id
+        else:
+            organization_id = self.organizations.ensure_personal_organization(owner).id
+
         project = self.projects.create(
             name=payload.name,
             description=payload.description,
@@ -264,6 +299,8 @@ class ProjectService:
             default_branch=payload.default_branch,
             primary_language=payload.primary_language,
             owner_id=owner.id,
+            organization_id=organization_id,
+            visibility=payload.visibility.value,
             status=ProjectLifecycleStatus.ACTIVE.value,
             default_severity=payload.default_severity.value,
             enabled_categories=payload.enabled_categories,
@@ -316,9 +353,7 @@ class ProjectService:
         )
 
     def get_project(self, owner: User, project_id: UUID) -> ProjectResponse:
-        project = self.projects.get_owned(project_id, owner.id)
-        if project is None:
-            raise NotFoundError("Project not found.")
+        project = self._require_accessible(owner, project_id)
         return serialize_project(project)
 
     def update_project(
@@ -327,9 +362,7 @@ class ProjectService:
         project_id: UUID,
         payload: ProjectUpdateRequest,
     ) -> ProjectResponse:
-        project = self.projects.get_owned(project_id, owner.id)
-        if project is None:
-            raise NotFoundError("Project not found.")
+        project = self._require_manage(owner, project_id)
 
         data = payload.model_dump(exclude_unset=True)
         if "repository_provider" in data and data["repository_provider"] is not None:
@@ -362,9 +395,7 @@ class ProjectService:
         return serialize_project(refreshed)
 
     def archive_project(self, owner: User, project_id: UUID) -> ProjectResponse:
-        project = self.projects.get_owned(project_id, owner.id)
-        if project is None:
-            raise NotFoundError("Project not found.")
+        project = self._require_manage(owner, project_id)
         if project.status == ProjectLifecycleStatus.ARCHIVED.value:
             raise ValidationAppError("Project is already archived.")
         project.status = ProjectLifecycleStatus.ARCHIVED.value
@@ -377,9 +408,7 @@ class ProjectService:
         return serialize_project(refreshed)
 
     def restore_project(self, owner: User, project_id: UUID) -> ProjectResponse:
-        project = self.projects.get_owned(project_id, owner.id)
-        if project is None:
-            raise NotFoundError("Project not found.")
+        project = self._require_manage(owner, project_id)
         if project.status != ProjectLifecycleStatus.ARCHIVED.value:
             raise ValidationAppError("Only archived projects can be restored.")
         project.status = ProjectLifecycleStatus.ACTIVE.value
@@ -397,9 +426,7 @@ class ProjectService:
         project_id: UUID,
         payload: ProjectDeleteRequest,
     ) -> None:
-        project = self.projects.get_owned(project_id, owner.id)
-        if project is None:
-            raise NotFoundError("Project not found.")
+        project = self._require_manage(owner, project_id)
         if payload.confirmation_name.strip() != project.name:
             raise ValidationAppError("Confirmation name does not match the project name.")
         # Hard delete cascades reviews, findings, and activity via FK/ORM.
@@ -414,9 +441,7 @@ class ProjectService:
         page: int = 1,
         page_size: int = 20,
     ) -> PaginatedReviewsResponse:
-        project = self.projects.get_owned(project_id, owner.id)
-        if project is None:
-            raise NotFoundError("Project not found.")
+        project = self._require_accessible(owner, project_id)
         return self.list_reviews(owner, project_id=project_id, page=page, page_size=page_size)
 
     def list_reviews(
@@ -534,9 +559,7 @@ class ProjectService:
         page: int = 1,
         page_size: int = 20,
     ) -> PaginatedFindingsResponse:
-        project = self.projects.get_owned(project_id, owner.id)
-        if project is None:
-            raise NotFoundError("Project not found.")
+        project = self._require_accessible(owner, project_id)
         page = max(page, 1)
         page_size = min(max(page_size, 1), 100)
         if severity and severity not in {item.value for item in FindingSeverity}:
@@ -566,9 +589,7 @@ class ProjectService:
         page: int = 1,
         page_size: int = 20,
     ) -> PaginatedActivityResponse:
-        project = self.projects.get_owned(project_id, owner.id)
-        if project is None:
-            raise NotFoundError("Project not found.")
+        project = self._require_accessible(owner, project_id)
         page = max(page, 1)
         page_size = min(max(page_size, 1), 100)
         items, total = self.activities.list_for_project(
@@ -592,9 +613,7 @@ class ProjectService:
         from app.core.config import get_settings
         from app.review_engine.pipeline import run_review_pipeline
 
-        project = self.projects.get_owned(project_id, owner.id)
-        if project is None:
-            raise NotFoundError("Project not found.")
+        project = self._require_reviewer(owner, project_id)
         if project.status == ProjectLifecycleStatus.ARCHIVED.value:
             raise ValidationAppError("Archived projects cannot start reviews.")
 
@@ -721,9 +740,7 @@ class ProjectService:
         payload: CreateDevReviewRequest,
     ) -> ReviewDetailResponse:
         """Synchronous sample review helper kept for local UI/dev fixtures."""
-        project = self.projects.get_owned(project_id, owner.id)
-        if project is None:
-            raise NotFoundError("Project not found.")
+        project = self._require_reviewer(owner, project_id)
         if project.status == ProjectLifecycleStatus.ARCHIVED.value:
             raise ValidationAppError("Archived projects cannot start reviews.")
 
@@ -855,6 +872,8 @@ class ProjectService:
         review = self.reviews.get_owned(review_id, owner.id)
         if review is None:
             raise NotFoundError("Review not found.")
+        if not self.authz.can_cancel_review(owner, review.project):
+            raise NotFoundError("Review not found.")
         if review.status in {
             ReviewStatus.COMPLETED.value,
             ReviewStatus.PARTIAL.value,
@@ -885,9 +904,7 @@ class ProjectService:
         filename: str,
         payload: bytes,
     ) -> ZipUploadMetaResponse:
-        project = self.projects.get_owned(project_id, owner.id)
-        if project is None:
-            raise NotFoundError("Project not found.")
+        project = self._require_reviewer(owner, project_id)
         result = validate_zip_upload(filename, payload)
         key = build_upload_key(str(project.id), filename)
         storage = get_storage_backend()

@@ -16,10 +16,12 @@ from app.models.enums import (
     DEFAULT_REVIEW_CATEGORIES,
     FindingSeverity,
     ProjectLifecycleStatus,
+    ProjectVisibility,
     RepositoryProvider,
 )
 
 if TYPE_CHECKING:
+    from app.models.organization import Organization, ProjectMember, TeamProjectAccess
     from app.models.project_activity import ProjectActivity
     from app.models.review import Review
     from app.models.user import User
@@ -54,6 +56,18 @@ class Project(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         nullable=False,
         index=True,
     )
+    organization_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    visibility: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=ProjectVisibility.PRIVATE.value,
+        index=True,
+    )
     status: Mapped[str] = mapped_column(
         String(50),
         nullable=False,
@@ -74,6 +88,20 @@ class Project(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
 
     owner: Mapped[User] = relationship("User", back_populates="projects")
+    organization: Mapped[Organization] = relationship(
+        "Organization",
+        back_populates="projects",
+    )
+    members: Mapped[list[ProjectMember]] = relationship(
+        "ProjectMember",
+        back_populates="project",
+        cascade="all, delete-orphan",
+    )
+    team_access: Mapped[list[TeamProjectAccess]] = relationship(
+        "TeamProjectAccess",
+        back_populates="project",
+        cascade="all, delete-orphan",
+    )
     reviews: Mapped[list[Review]] = relationship(
         "Review",
         back_populates="project",

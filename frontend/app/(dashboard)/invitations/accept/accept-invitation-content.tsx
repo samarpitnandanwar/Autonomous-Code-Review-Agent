@@ -33,29 +33,33 @@ export default function AcceptInvitationContent() {
       router.replace(`/login?next=${encodeURIComponent(next)}`);
       return;
     }
-    if (!token) {
-      setStatus("error");
-      setMessage("Missing invitation token.");
-      return;
-    }
 
     let cancelled = false;
-    void organizationService.acceptInvitation(token)
-      .then((result) => {
-        if (cancelled) return;
-        setOrganizationName(result.organization.name);
-        setActiveOrganizationId(result.organization.id);
-        setStatus("success");
-      })
-      .catch((err) => {
-        if (cancelled) return;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      if (!token) {
         setStatus("error");
-        setMessage(
-          err instanceof ApiError
-            ? err.message
-            : "Unable to accept invitation.",
-        );
-      });
+        setMessage("Missing invitation token.");
+        return;
+      }
+      void organizationService
+        .acceptInvitation(token)
+        .then((result) => {
+          if (cancelled) return;
+          setOrganizationName(result.organization.name);
+          setActiveOrganizationId(result.organization.id);
+          setStatus("success");
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setStatus("error");
+          setMessage(
+            err instanceof ApiError
+              ? err.message
+              : "Unable to accept invitation.",
+          );
+        });
+    });
 
     return () => {
       cancelled = true;
@@ -73,21 +77,23 @@ export default function AcceptInvitationContent() {
 
       {status === "loading" ? (
         <div className="flex items-center gap-2 text-sm text-muted">
-          <Loader2 className="size-4 animate-spin" />
+          <Loader2 className="size-4 animate-spin" aria-hidden />
           Accepting invitation…
         </div>
       ) : null}
 
       {status === "success" ? (
-        <div className="rounded-lg border border-success/30 bg-success/5 p-6 text-center">
-          <CheckCircle2 className="mx-auto mb-3 size-8 text-success" />
-          <p className="font-medium text-text">
-            You joined {organizationName ?? "the organization"}.
-          </p>
-          <Button
-            className="mt-4"
-            onClick={() => router.push("/organization")}
-          >
+        <div className="space-y-4 rounded-lg border border-border bg-card p-6">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="mt-0.5 size-5 text-success" aria-hidden />
+            <div>
+              <p className="font-medium text-text">You joined {organizationName}</p>
+              <p className="mt-1 text-sm text-muted">
+                Your organization membership is active.
+              </p>
+            </div>
+          </div>
+          <Button onClick={() => router.push("/organization")}>
             Go to organization
           </Button>
         </div>
@@ -95,12 +101,12 @@ export default function AcceptInvitationContent() {
 
       {status === "error" ? (
         <ErrorState
-          title="Invitation failed"
-          message={message ?? "This invitation is invalid or expired."}
+          message={message ?? "Unable to accept invitation."}
           onRetry={
             token
               ? () => {
                   setStatus("loading");
+                  setMessage(null);
                   void organizationService
                     .acceptInvitation(token)
                     .then((result) => {

@@ -43,7 +43,13 @@ export function OrganizationActivityView() {
 
   useEffect(() => {
     if (!(isInitialized && isAuthenticated && activeOrganizationId)) return;
-    void load(activeOrganizationId, 1);
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void load(activeOrganizationId, 1);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [isInitialized, isAuthenticated, activeOrganizationId]);
 
   if (!activeOrganizationId) {

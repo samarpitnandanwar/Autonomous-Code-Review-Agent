@@ -12,11 +12,13 @@ from app.models.enums import FindingSeverity, ReviewStatus
 from app.models.project import Project
 from app.models.review import Review
 from app.models.review_finding import ReviewFinding
+from app.services.authorization import AuthorizationService
 
 
 class ReviewRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
+        self.authz = AuthorizationService(db)
 
     def create(self, **kwargs) -> Review:
         review = Review(**kwargs)
@@ -34,7 +36,10 @@ class ReviewRepository:
         stmt = (
             select(Review)
             .join(Project, Project.id == Review.project_id)
-            .where(Review.id == review_id, Project.owner_id == owner_id)
+            .where(
+                Review.id == review_id,
+                self.authz.accessible_project_filter(owner_id),
+            )
             .options(
                 selectinload(Review.project),
                 selectinload(Review.findings),
@@ -51,7 +56,7 @@ class ReviewRepository:
         page: int = 1,
         page_size: int = 20,
     ) -> tuple[list[Review], int]:
-        filters = [Project.owner_id == owner_id]
+        filters = [self.authz.accessible_project_filter(owner_id)]
         if project_id is not None:
             filters.append(Review.project_id == project_id)
         if status:
@@ -81,7 +86,7 @@ class ReviewRepository:
             select(func.count())
             .select_from(Review)
             .join(Project, Project.id == Review.project_id)
-            .where(Project.owner_id == owner_id)
+            .where(self.authz.accessible_project_filter(owner_id))
         )
         return self.db.scalar(stmt) or 0
 
@@ -91,7 +96,7 @@ class ReviewRepository:
             .select_from(Review)
             .join(Project, Project.id == Review.project_id)
             .where(
-                Project.owner_id == owner_id,
+                self.authz.accessible_project_filter(owner_id),
                 Review.status.in_(
                     [ReviewStatus.COMPLETED.value, ReviewStatus.PARTIAL.value]
                 ),
@@ -105,7 +110,7 @@ class ReviewRepository:
             .select_from(Review)
             .join(Project, Project.id == Review.project_id)
             .where(
-                Project.owner_id == owner_id,
+                self.authz.accessible_project_filter(owner_id),
                 Review.status.in_(
                     [ReviewStatus.COMPLETED.value, ReviewStatus.PARTIAL.value]
                 ),
@@ -124,7 +129,7 @@ class ReviewRepository:
             )
             .join(Project, Project.id == Review.project_id)
             .where(
-                Project.owner_id == owner_id,
+                self.authz.accessible_project_filter(owner_id),
                 Review.status.in_(
                     [ReviewStatus.COMPLETED.value, ReviewStatus.PARTIAL.value]
                 ),
@@ -151,7 +156,7 @@ class ReviewRepository:
             )
             .join(Project, Project.id == Review.project_id)
             .where(
-                Project.owner_id == owner_id,
+                self.authz.accessible_project_filter(owner_id),
                 Review.created_at >= since,
             )
             .group_by("day")
@@ -170,7 +175,7 @@ class ReviewRepository:
             .join(Review, Review.id == ReviewFinding.review_id)
             .join(Project, Project.id == Review.project_id)
             .where(
-                Project.owner_id == owner_id,
+                self.authz.accessible_project_filter(owner_id),
                 Review.status.in_(
                     [ReviewStatus.COMPLETED.value, ReviewStatus.PARTIAL.value]
                 ),
@@ -192,7 +197,7 @@ class ReviewRepository:
         page_size: int = 20,
     ) -> tuple[list[ReviewFinding], int]:
         filters = [
-            Project.owner_id == owner_id,
+            self.authz.accessible_project_filter(owner_id),
             Review.project_id == project_id,
         ]
         if severity:
@@ -226,7 +231,7 @@ class ReviewRepository:
         stmt = (
             select(Review)
             .join(Project, Project.id == Review.project_id)
-            .where(Project.owner_id == owner_id)
+            .where(self.authz.accessible_project_filter(owner_id))
             .options(selectinload(Review.project))
             .order_by(Review.created_at.desc())
             .limit(limit)

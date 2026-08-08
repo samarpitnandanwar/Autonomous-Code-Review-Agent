@@ -1,4 +1,4 @@
-"""Project repository."""
+"""Project repository with RBAC-aware access helpers."""
 
 from __future__ import annotations
 
@@ -11,11 +11,13 @@ from app.models.enums import ProjectLifecycleStatus
 from app.models.project import Project
 from app.models.review import Review
 from app.schemas.project import ALLOWED_SORT_FIELDS
+from app.services.authorization import AuthorizationService
 
 
 class ProjectRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
+        self.authz = AuthorizationService(db)
 
     def create(self, **kwargs) -> Project:
         project = Project(**kwargs)
@@ -23,10 +25,25 @@ class ProjectRepository:
         self.db.flush()
         return project
 
-    def get_owned(self, project_id: UUID, owner_id: UUID) -> Project | None:
+    def get_by_id(self, project_id: UUID) -> Project | None:
         stmt = (
             select(Project)
-            .where(Project.id == project_id, Project.owner_id == owner_id)
+            .where(Project.id == project_id)
+            .options(selectinload(Project.reviews).selectinload(Review.findings))
+        )
+        return self.db.scalar(stmt)
+
+    def get_owned(self, project_id: UUID, owner_id: UUID) -> Project | None:
+        """Backward-compatible name: returns project if user can access it."""
+        return self.get_accessible(project_id, owner_id)
+
+    def get_accessible(self, project_id: UUID, user_id: UUID) -> Project | None:
+        stmt = (
+            select(Project)
+            .where(
+                Project.id == project_id,
+                self.authz.accessible_project_filter(user_id),
+            )
             .options(selectinload(Project.reviews).selectinload(Review.findings))
         )
         return self.db.scalar(stmt)
@@ -43,8 +60,11 @@ class ProjectRepository:
         sort_dir: str = "desc",
         page: int = 1,
         page_size: int = 20,
+        organization_id: UUID | None = None,
     ) -> tuple[list[Project], int]:
-        filters = [Project.owner_id == owner_id]
+        filters = [self.authz.accessible_project_filter(owner_id)]
+        if organization_id is not None:
+            filters.append(Project.organization_id == organization_id)
         if status:
             filters.append(Project.status == status)
         else:
@@ -65,7 +85,6 @@ class ProjectRepository:
         sort_field = sort_by if sort_by in ALLOWED_SORT_FIELDS else "updated_at"
         column = getattr(Project, sort_field)
         ordering = desc(column) if sort_dir.lower() != "asc" else asc(column)
-        # Nulls last for last_review_at
         if sort_field == "last_review_at":
             ordering = ordering.nulls_last()
 
@@ -82,7 +101,7 @@ class ProjectRepository:
         return items, total
 
     def count_owned(self, owner_id: UUID, *, status: str | None = None) -> int:
-        filters = [Project.owner_id == owner_id]
+        filters = [self.authz.accessible_project_filter(owner_id)]
         if status:
             filters.append(Project.status == status)
         else:
@@ -95,7 +114,7 @@ class ProjectRepository:
         stmt = (
             select(Project)
             .where(
-                Project.owner_id == owner_id,
+                self.authz.accessible_project_filter(owner_id),
                 Project.status == ProjectLifecycleStatus.ACTIVE.value,
             )
             .options(selectinload(Project.reviews))

@@ -75,7 +75,13 @@ export function OrganizationSwitcher() {
 
   useEffect(() => {
     if (!(isInitialized && isAuthenticated)) return;
-    void loadOrganizations();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void loadOrganizations();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [isInitialized, isAuthenticated]);
 
   async function handleCreate() {

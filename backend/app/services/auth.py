@@ -20,6 +20,7 @@ from app.models.user import User
 from app.repositories.auth_session import AuthSessionRepository
 from app.repositories.user import UserRepository
 from app.schemas.auth import LoginRequest, RegisterRequest
+from app.services.organization import OrganizationService
 
 
 @dataclass(slots=True)
@@ -51,6 +52,8 @@ class AuthService:
             first_name=payload.first_name,
             last_name=payload.last_name,
         )
+        self.db.flush()
+        OrganizationService(self.db).ensure_personal_organization(user)
         self.db.commit()
         self.db.refresh(user)
         return user
@@ -126,6 +129,36 @@ class AuthService:
         count = self.sessions.revoke_all_for_user(user.id)
         self.db.commit()
         return count
+
+    def list_sessions(self, user: User, *, current_refresh_token: str | None = None):
+        from app.schemas.organization import SessionInfoResponse
+
+        current_hash = (
+            hash_refresh_token(current_refresh_token) if current_refresh_token else None
+        )
+        sessions = self.sessions.list_active_for_user(user.id)
+        return [
+            SessionInfoResponse(
+                id=session.id,
+                user_agent=session.user_agent,
+                ip_address=session.ip_address,
+                created_at=session.created_at,
+                last_used_at=session.updated_at,
+                is_current=bool(current_hash and session.refresh_token_hash == current_hash),
+            )
+            for session in sessions
+        ]
+
+    def revoke_session(self, user: User, session_id) -> None:
+        from uuid import UUID
+
+        from app.core.exceptions import NotFoundError
+
+        session = self.sessions.get_for_user(UUID(str(session_id)), user.id)
+        if session is None or session.revoked_at is not None:
+            raise NotFoundError("Session not found.")
+        self.sessions.revoke(session)
+        self.db.commit()
 
     def _issue_tokens(
         self,
