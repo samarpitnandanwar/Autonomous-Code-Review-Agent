@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
 from uuid import UUID
 
 from sqlalchemy.orm import Session, selectinload
@@ -65,14 +64,7 @@ def _is_cancelled(db: Session, review_id: UUID) -> bool:
 def _latest_upload_key(project_id: UUID) -> str | None:
     storage = get_storage_backend()
     prefix = f"projects/{project_id}/uploads/"
-    # LocalStorageBackend: scan directory.
-    root = Path(storage.root) / "projects" / str(project_id) / "uploads"  # type: ignore[attr-defined]
-    if not root.exists():
-        return None
-    files = sorted(root.glob("*"), key=lambda p: p.stat().st_mtime, reverse=True)
-    if not files:
-        return None
-    return f"projects/{project_id}/uploads/{files[0].name}"
+    return storage.latest_key(prefix)
 
 
 def _persist_findings(db: Session, review: Review, findings: list[NormalizedFinding]) -> None:

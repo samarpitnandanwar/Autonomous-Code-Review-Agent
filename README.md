@@ -2,121 +2,73 @@
 
 Autonomous AI code review platform for security, quality, performance, and architecture analysis.
 
-**Phase 4 — Real Dashboard + Backend Data** is implemented. Authenticated users see live project/review metrics from PostgreSQL.
+## Features
 
-Open http://localhost:3000/login after starting services.
+- Authentication (JWT + HttpOnly refresh cookies via Next.js BFF)
+- Organizations, teams, RBAC, invitations
+- Project management with GitHub & Azure DevOps OAuth
+- Commit-pinned source reviews (Celery worker)
+- Static analysis + AI findings (LangGraph AI service)
+- Monaco review UI, AI developer chat, reports & analytics
+- Durable S3-compatible object storage for review sources
 
 ## Architecture
 
 ```
-codeguardian-ai/
-├── frontend/       # Next.js (App Router) + TypeScript + Tailwind
-├── backend/        # FastAPI + SQLAlchemy + Alembic
-├── ai-service/     # FastAPI + LangGraph (AI analysis service)
-├── infrastructure/ # Infra notes and future IaC
-├── docs/           # Product & architecture docs
-├── scripts/        # Developer utility scripts
-└── docker-compose.yml
-```
-
-### Service communication
-
-```
-Browser → Frontend (:3000)
+Browser → Next.js (Vercel)
             ↓
-         Backend (:8000)  ←→  PostgreSQL (:5432)
-            ↓                 Redis (:6379)
-         AI Service (:8001)
+         FastAPI API (Railway)  ←→  Neon PostgreSQL
+            ↓                        Railway Redis
+         Celery worker (Railway) → AI service (Railway)
+            ↓
+         S3 / R2 object storage
 ```
 
-All service URLs are configured via environment variables (see `.env.example`).
+Monorepo layout:
 
-Production target (not deployed yet):
+```
+frontend/        Next.js App Router
+backend/         FastAPI + SQLAlchemy + Alembic + Celery
+ai-service/      FastAPI + LangGraph
+docs/            Product & production docs
+scripts/         Developer utilities
+docker-compose.yml   Local development only
+```
 
-- Next.js → Vercel (`NEXT_PUBLIC_API_URL`)
-- FastAPI / AI / worker / Redis → Railway
-- PostgreSQL → Neon
-
-## Prerequisites
-
-- Docker & Docker Compose (recommended)
-- Node.js 22+ (local frontend development)
-- Python 3.12+ (local backend / AI service development)
-
-## Quick start (Docker)
+## Local setup
 
 ```bash
 cp .env.example .env
 docker compose up --build
 ```
 
-Then open:
-
-| Service    | URL                         |
-|------------|-----------------------------|
-| Frontend   | http://localhost:3000       |
-| Backend    | http://localhost:8000/docs  |
-| AI Service | http://localhost:8001/docs  |
-| Health     | http://localhost:3000/api/health |
-
-Verify all health endpoints:
+| Service | URL |
+|---------|-----|
+| Frontend | http://localhost:3000 |
+| Backend docs | http://localhost:8000/docs |
+| AI docs | http://localhost:8001/docs |
 
 ```bash
 ./scripts/verify-health.sh
 ```
 
-## Local development (without Docker)
+Default local storage: `STORAGE_BACKEND=local` (no cloud credentials required).
 
-### 1. Infrastructure
-
-Start PostgreSQL and Redis (Docker recommended even for local app processes):
-
-```bash
-docker compose up -d postgres redis
-```
-
-### 2. Backend
+### Backend only
 
 ```bash
 cd backend
-python3 -m venv .venv
-source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-export DATABASE_URL=postgresql+psycopg2://codeguardian:codeguardian@localhost:5432/codeguardian
-export REDIS_URL=redis://localhost:6379/0
-export AI_SERVICE_URL=http://localhost:8001
-export CORS_ORIGINS=http://localhost:3000
-export FRONTEND_URL=http://localhost:3000
-export JWT_SECRET=dev-secret
 alembic upgrade head
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:app --reload --port 8000
 ```
 
-Optional Phase 4 seed data:
-
-```bash
-python ../scripts/seed_dev.py
-# developer@codeguardian.ai / SecurePass1
-```
-
-### 3. AI service
-
-```bash
-cd ai-service
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-export OPENAI_API_KEY=  # optional until later phases
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8001
-```
-
-### 4. Frontend
+### Frontend only
 
 ```bash
 cd frontend
-npm install
-export NEXT_PUBLIC_API_URL=http://localhost:8000
-export NEXT_PUBLIC_AI_SERVICE_URL=http://localhost:8001
+npm ci
 npm run dev
 ```
 
@@ -124,52 +76,35 @@ npm run dev
 
 ```bash
 # Backend
-cd backend && source .venv/bin/activate && pytest -q
-
-# AI service
-cd ai-service && source .venv/bin/activate && pytest -q
+cd backend && pytest -q
 
 # Frontend
 cd frontend && npm test && npm run lint && npm run typecheck && npm run build
 ```
 
-## Health checks
+## Production
 
-| Endpoint | Purpose |
-|----------|---------|
-| `GET /health/live` (backend, ai-service) | Process liveness |
-| `GET /health` (backend) | Postgres + Redis + AI service probes |
-| `GET /health` (ai-service) | Coordinator + OpenAI config status |
-| `GET /api/health` (frontend) | Aggregated platform health |
+Target topology: **Vercel + Railway + Neon + S3/R2**.
 
-## Environment variables
+See:
 
-Copy `.env.example` → `.env`. Never commit secrets.
+- [docs/deployment.md](docs/deployment.md) — setup steps
+- [docs/production.md](docs/production.md) — runbook, backups, incidents
+- [.env.example](.env.example) — all variables (PUBLIC / SERVER / AI / WORKER)
 
-Key placeholders:
+Production requires `STORAGE_BACKEND=s3`, strong `JWT_SECRET` + dedicated `TOKEN_ENCRYPTION_KEY`, HTTPS cookies, and non-localhost OAuth callbacks.
 
-- `DATABASE_URL`
-- `REDIS_URL`
-- `JWT_SECRET`
-- `FRONTEND_URL` / `CORS_ORIGINS`
-- `NEXT_PUBLIC_API_URL`
-- `OPENAI_API_KEY`
-- `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`
+**Do not** run `scripts/seed_dev.py` against production.
 
-## Development phases
+## Security notes
 
-| Phase | Status | Scope |
-|-------|--------|-------|
-| 1 Foundation | Complete | Monorepo, services, Docker, health checks |
-| 2 Design system | Complete | Theme, layout, reusable UI, dashboard preview |
-| 3 Authentication | Complete | JWT auth, protected routes, sessions |
-| 4 Dashboard data | Complete | Projects/reviews API + live dashboard |
-| 5 Project management | Complete | Lifecycle, settings, activity, abstractions |
-| 6 AI review engine | **Current** | Worker queue, static + AI analysis pipeline |
-| 7–12 | Planned | Review editor → enterprise |
-
-Stop after Phase 6 until explicitly instructed to proceed.
+- Passwords: Argon2
+- OAuth tokens: Fernet encryption at rest
+- Invitation tokens: hashed, single-use, expiring
+- Refresh tokens: HttpOnly cookies (not localStorage)
+- AI keys: AI service only
+- Source code treated as untrusted (prompt-injection boundaries + Monaco text)
 
 ## License
 
-Proprietary — all rights reserved.
+Proprietary — all rights reserved unless otherwise stated.

@@ -22,12 +22,19 @@ class ZipValidationResult:
 
 def validate_zip_upload(filename: str, payload: bytes) -> ZipValidationResult:
     """Validate a ZIP archive without extracting it to disk."""
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    max_zip_bytes = max(1, settings.max_zip_upload_mb) * 1024 * 1024
+
     if not filename.lower().endswith(".zip"):
         raise ValidationAppError("Only .zip archives are accepted.")
     if len(payload) == 0:
         raise ValidationAppError("Uploaded archive is empty.")
-    if len(payload) > MAX_ZIP_BYTES:
-        raise ValidationAppError("Archive exceeds the 50 MB upload limit.")
+    if len(payload) > max_zip_bytes:
+        raise ValidationAppError(
+            f"Archive exceeds the {settings.max_zip_upload_mb} MB upload limit."
+        )
 
     try:
         with zipfile.ZipFile(io.BytesIO(payload)) as archive:

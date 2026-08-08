@@ -1,0 +1,12 @@
+# Railway service hints for the FastAPI API.
+# Create separate Railway services for: api, worker, ai-service, redis.
+# Set start commands / Dockerfiles in the Railway dashboard.
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "backend/Dockerfile"
+
+[deploy]
+healthcheckPath = "/health/ready"
+healthcheckTimeout = 30
+restartPolicyType = "ON_FAILURE"

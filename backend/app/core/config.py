@@ -48,6 +48,30 @@ class Settings(BaseSettings):
     # Isolated local upload root (object storage later). Never expose this path to clients.
     upload_storage_path: str = "/tmp/codeguardian-uploads"
     max_zip_upload_mb: int = 50
+    storage_backend: str = "local"  # local | s3
+    s3_endpoint_url: str = ""
+    s3_region: str = "auto"
+    s3_bucket: str = ""
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    s3_key_prefix: str = "codeguardian"
+
+    # Service-to-service auth between backend and AI service (optional in development)
+    ai_service_token: str = ""
+
+    # Email delivery (Phase 13). Provider: mock | smtp | console
+    email_provider: str = "mock"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = "noreply@codeguardian.local"
+    smtp_use_tls: bool = True
+
+    # Production hardening
+    enable_docs: bool = True
+    trusted_hosts: str = ""
+    review_artifact_retention_days: int = 90
 
     # Phase 6 review engine limits
     max_review_files: int = 400
@@ -113,6 +137,14 @@ class Settings(BaseSettings):
             origins.append(self.frontend_url)
         return origins
 
+    @property
+    def is_production(self) -> bool:
+        return self.environment.strip().lower() in {"production", "prod"}
+
+    @property
+    def trusted_host_list(self) -> list[str]:
+        return [host.strip() for host in self.trusted_hosts.split(",") if host.strip()]
+
     def azure_authorize_url(self) -> str:
         return self.azure_devops_authorize_url_template.format(
             tenant=self.azure_devops_tenant_id or "common"
@@ -123,7 +155,51 @@ class Settings(BaseSettings):
             tenant=self.azure_devops_tenant_id or "common"
         )
 
+    def validate_production_settings(self) -> None:
+        """Raise RuntimeError when production configuration is unsafe."""
+        if not self.is_production:
+            return
+        weak_secrets = {
+            "",
+            "change-me-in-production",
+            "dev-secret",
+            "test-secret",
+            "secret",
+        }
+        if self.jwt_secret.strip().lower() in weak_secrets or len(self.jwt_secret) < 32:
+            raise RuntimeError(
+                "JWT_SECRET must be a strong secret (32+ chars) in production."
+            )
+        if not self.token_encryption_key.strip() or len(self.token_encryption_key) < 32:
+            raise RuntimeError(
+                "TOKEN_ENCRYPTION_KEY must be set to a dedicated strong secret in production."
+            )
+        if self.token_encryption_key.strip() == self.jwt_secret.strip():
+            raise RuntimeError(
+                "TOKEN_ENCRYPTION_KEY must differ from JWT_SECRET in production."
+            )
+        if "localhost" in self.frontend_url or "127.0.0.1" in self.frontend_url:
+            raise RuntimeError("FRONTEND_URL must not use localhost in production.")
+        if any("localhost" in origin or "127.0.0.1" in origin for origin in self.cors_origin_list):
+            raise RuntimeError("CORS_ORIGINS must not include localhost in production.")
+        if "*" in self.cors_origin_list:
+            raise RuntimeError("CORS_ORIGINS must not use '*' with credentials.")
+        if not self.refresh_cookie_secure:
+            raise RuntimeError("REFRESH_COOKIE_SECURE must be true in production.")
+        if self.storage_backend.strip().lower() == "local":
+            raise RuntimeError(
+                "STORAGE_BACKEND=local is not allowed in production; use s3."
+            )
+        if self.review_sync_fallback:
+            raise RuntimeError(
+                "REVIEW_SYNC_FALLBACK must be false in production (use Celery worker)."
+            )
+        if "localhost" in self.github_redirect_uri or "localhost" in self.azure_devops_redirect_uri:
+            raise RuntimeError("OAuth redirect URIs must not use localhost in production.")
+
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    settings = Settings()
+    settings.validate_production_settings()
+    return settings

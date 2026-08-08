@@ -50,6 +50,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg2://codeguardian:codeguardian@postgres:5432/codeguardian}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-service:8001}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-15}
@@ -57,7 +58,16 @@ services:
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://frontend:3000}
       REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-false}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
       UPLOAD_STORAGE_PATH: ${UPLOAD_STORAGE_PATH:-/tmp/codeguardian-uploads}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_KEY_PREFIX: ${S3_KEY_PREFIX:-codeguardian}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-mock}
       REVIEW_INLINE: ${REVIEW_INLINE:-false}
       REVIEW_SYNC_FALLBACK: ${REVIEW_SYNC_FALLBACK:-true}
     volumes:
@@ -82,6 +92,7 @@ services:
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
       BACKEND_URL: ${BACKEND_URL:-http://backend:8000}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://frontend:3000,http://backend:8000}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
     ports:
       - "${AI_SERVICE_PORT:-8001}:8001"
     healthcheck:
@@ -93,10 +104,9 @@ services:
   review-worker:
     build:
       context: ./backend
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.worker
     container_name: codeguardian-review-worker
     restart: unless-stopped
-    command: ["celery", "-A", "app.workers.celery_app.celery_app", "worker", "--loglevel=INFO", "--concurrency=1"]
     healthcheck:
       disable: true
     depends_on:
@@ -111,8 +121,17 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg2://codeguardian:codeguardian@postgres:5432/codeguardian}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-service:8001}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
       UPLOAD_STORAGE_PATH: ${UPLOAD_STORAGE_PATH:-/tmp/codeguardian-uploads}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_KEY_PREFIX: ${S3_KEY_PREFIX:-codeguardian}
       REVIEW_INLINE: "false"
       REVIEW_SYNC_FALLBACK: "false"
       MAX_REVIEW_FILES: ${MAX_REVIEW_FILES:-400}

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from io import BytesIO
-from pathlib import Path
 from urllib.parse import unquote
 
 from app.core.config import get_settings
@@ -75,17 +74,8 @@ class ReviewSourceStorage:
         return self.storage.exists(key)
 
     def delete_review_source(self, project_id: str, review_id: str) -> None:
-        root = (
-            Path(getattr(self.storage, "root"))
-            / "projects"
-            / project_id
-            / "reviews"
-            / review_id
-        )
-        if root.exists():
-            import shutil
-
-            shutil.rmtree(root, ignore_errors=True)
+        prefix = f"projects/{project_id}/reviews/{review_id}/"
+        self.storage.delete_prefix(prefix)
 
     def snapshot_discovered_files(
         self,
