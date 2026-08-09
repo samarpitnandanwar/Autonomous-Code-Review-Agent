@@ -154,7 +154,7 @@ export function TopNavbar({ breadcrumbs = [] }: TopNavbarProps) {
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push("/profile")}>
                 <UserRound className="size-4" />
                 Profile
               </DropdownMenuItem>
