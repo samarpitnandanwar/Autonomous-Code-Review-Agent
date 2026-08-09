@@ -14,6 +14,7 @@ const titleMap: Record<string, string> = {
   "/ai-chat": "AI Chat",
   "/analytics": "Analytics",
   "/settings": "Settings",
+  "/profile": "Profile",
   "/integrations": "Integrations",
   "/organization": "Organization",
   "/organization/members": "Members",
